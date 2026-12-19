@@ -1,0 +1,6 @@
+{
+  "users": [
+    { "email": "loadtest01@example.com", "password": "CHANGE_ME" },
+    { "email": "loadtest02@example.com", "password": "CHANGE_ME" }
+  ]
+}

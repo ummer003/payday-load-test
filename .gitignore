@@ -1,0 +1,8 @@
+# real test logins, run/worker ids and seed history: copy these by hand, never commit
+data/*.local.json
+data/backup-5user/
+seed/manifest.*.json
+seed/*.log
+results/
+__pycache__/
+*.pyc

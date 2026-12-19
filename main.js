@@ -1,0 +1,137 @@
+// PayDay load test (k6 browser mode = real Chrome, screen only).
+// Run through run.ps1, e.g.  .\run.ps1 -Profile check  /  .\run.ps1 -Profile check -Flow payroll-calc  /  .\run.ps1 -Profile load -Flow mixed -Vus 20
+import { browser } from 'k6/browser';
+import exec from 'k6/execution';
+import { SharedArray } from 'k6/data';
+import { getEnv } from './config/environments.js';
+import { buildScenarios } from './config/profiles.js';
+import { planFor } from './config/mix.js';
+import { THRESHOLDS } from './config/thresholds.js';
+import { login } from './lib/auth.js';
+import { readOnlyFlow } from './flows/read-only.js';
+import { payrollCalcFlow } from './flows/payroll-calc.js';
+import { timecardCopyFlow } from './flows/timecard-copy.js';
+import { searchFlow } from './flows/search.js';
+import { reportsFlow } from './flows/reports.js';
+import { bankingFlow } from './flows/banking.js';
+import { lockInvoiceFlow } from './flows/lock-invoice.js';
+import { timecardEntryFlow } from './flows/timecard-entry.js';
+
+const ENV = getEnv();
+const FLOW = __ENV.FLOW || 'read-only';
+const FLOWS = ['read-only', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'timecard-entry', 'login-only'];
+const MIXED = FLOW === 'mixed'; // every flow at once, users split by config/mix.js
+if (!MIXED && !FLOWS.includes(FLOW)) throw new Error(`Unknown FLOW "${FLOW}". Use one of: ${FLOWS.join(', ')}, mixed`);
+const PLAN = MIXED ? planFor(__ENV.PROFILE, parseInt(__ENV.VUS || '', 10) || 0) : null;
+const uses = (...flows) => MIXED ? flows.some((f) => PLAN.some((p) => p.flow === f)) : flows.includes(FLOW);
+
+// data/users.local.json (not in git): { "users": [ { "email": "...", "password": "..." } ] }
+// One login per virtual user is best; if there are fewer logins than users they are shared.
+// -e USERS_FILE=<name> picks another file in data/ (e.g. users-same.local.json).
+const USERS = new SharedArray('users', () => JSON.parse(open(`./data/${__ENV.USERS_FILE || 'users.local.json'}`)).users);
+
+// data/runs.local.json (made by setup/l03_payroll_runs.py): one unlocked payroll run per virtual user
+const RUNS = new SharedArray('runs', () => {
+  if (!uses('payroll-calc')) return [];
+  const d = JSON.parse(open('./data/runs.local.json'));
+  if (d.target !== ENV.key) throw new Error(`data/runs.local.json is for "${d.target}", not "${ENV.key}"`);
+  return d.runs;
+});
+
+// data/timecards.local.json (made by setup/l03_timecard_targets.py): one worker's timecard page + empty target weeks per virtual user
+const TIMECARDS = new SharedArray('timecards', () => {
+  if (!uses('timecard-copy', 'timecard-entry')) return [];
+  const d = JSON.parse(open('./data/timecards.local.json'));
+  if (d.target !== ENV.key) throw new Error(`data/timecards.local.json is for "${d.target}", not "${ENV.key}"`);
+  return d.items;
+});
+
+// data/lockruns.local.json: one project + pay period (with timecards) per virtual user for the lock-invoice flow
+const LOCKRUNS = new SharedArray('lockruns', () => {
+  if (!uses('lock-invoice')) return [];
+  const d = JSON.parse(open('./data/lockruns.local.json'));
+  if (d.target !== ENV.key) throw new Error(`data/lockruns.local.json is for "${d.target}", not "${ENV.key}"`);
+  return d.items;
+});
+
+export const options = {
+  scenarios: buildScenarios(__ENV.PROFILE, PLAN),
+  thresholds: THRESHOLDS,
+};
+
+// One pass of a flow. `local` = this user's number WITHIN the flow (picks its run / worker / period).
+async function onePass(page, flow, local) {
+  if (flow === 'payroll-calc') {
+    if (local >= RUNS.length) console.warn(`${flow} user ${local + 1}: only ${RUNS.length} runs, sharing run ${(local % RUNS.length) + 1}`);
+    await payrollCalcFlow(page, ENV, RUNS[local % RUNS.length]);
+  } else if (flow === 'timecard-copy') {
+    if (local >= TIMECARDS.length) console.warn(`${flow} user ${local + 1}: only ${TIMECARDS.length} workers, sharing worker ${(local % TIMECARDS.length) + 1} (two users on one week will clash)`);
+    await timecardCopyFlow(page, ENV, TIMECARDS[local % TIMECARDS.length]);
+  } else if (flow === 'timecard-entry') {
+    // in a mixed run the copy users take the first workers, the entry users the next ones (a worker's page must not be
+    // used by two users at once: one saw the other's days in a dry run, 11 Dec)
+    const first = MIXED ? (PLAN.find((p) => p.flow === 'timecard-copy') || { count: 0 }).count : 0;
+    const idx = first + local + (parseInt(__ENV.TC_SHIFT || '0', 10) || 0); // TC_SHIFT: debug, pick another worker
+    if (idx >= TIMECARDS.length) console.warn(`${flow} user ${local + 1}: only ${TIMECARDS.length} workers, sharing worker ${(idx % TIMECARDS.length) + 1} (two users on one worker will clash)`);
+    await timecardEntryFlow(page, ENV, TIMECARDS[idx % TIMECARDS.length]);
+  } else if (flow === 'lock-invoice') {
+    if (local >= LOCKRUNS.length) console.warn(`${flow} user ${local + 1}: only ${LOCKRUNS.length} periods, sharing period ${(local % LOCKRUNS.length) + 1} (two users on one period will clash)`);
+    await lockInvoiceFlow(page, ENV, LOCKRUNS[local % LOCKRUNS.length]);
+  } else if (flow === 'read-only') {
+    await readOnlyFlow(page, ENV);
+  } else if (flow === 'search') {
+    await searchFlow(page, ENV);
+  } else if (flow === 'reports') {
+    await reportsFlow(page, ENV);
+  } else if (flow === 'banking') {
+    await bankingFlow(page, ENV);
+  }
+}
+
+// Each virtual user logs in ONCE and then repeats its flow in a loop until the test time is over (like a real person who
+// stays signed in). The server allows only 5 login requests per minute per account (backend auth/router.py:27), so
+// logging in again on every pass would hit the limit. k6 opens a fresh browser for every iteration, so the whole
+// session (login + loop) lives inside ONE iteration. Profile "check" and flow "login-only" do a single pass.
+// `vu` = this user's number in the whole test (picks the login: one account per user), `local` = number within its flow.
+// seconds a user rests between two passes (real staff do not start the next job at once); -e PASS_PAUSE_S=0 = none.
+const PASS_PAUSE_S = parseInt(__ENV.PASS_PAUSE_S || '30', 10);
+
+async function userSession(flow, vu, local) {
+  const user = USERS[vu % USERS.length];
+  if (vu >= USERS.length) {
+    console.warn(`VU ${vu + 1}: only ${USERS.length} logins in the users file - sharing "${user.email}" (more than 5 logins a minute on one account are blocked)`);
+  }
+  const single = __ENV.PROFILE === 'check' || flow === 'login-only';
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    if (!(await login(page, ENV, user))) return; // no point going on if login failed
+    do {
+      try {
+        await onePass(page, flow, local);
+      } catch (e) {
+        console.warn(`VU ${vu + 1} (${flow}): ${e}`);
+        break; // a broken tab: stop this user (a new iteration logs in again)
+      }
+      if (!single && PASS_PAUSE_S > 0) await page.waitForTimeout((PASS_PAUSE_S * 0.5 + Math.random() * PASS_PAUSE_S) * 1000); // a real person pauses between jobs
+    } while (!single && exec.scenario.progress < 0.98);
+  } finally {
+    try { await page.close(); await context.close(); } catch (e) { /* ignore */ }
+  }
+}
+
+// single flow (-Flow <name>)
+export default async function () {
+  const vu = exec.vu.idInTest - 1;
+  await userSession(FLOW, vu, vu);
+}
+
+// mixed run (-Flow mixed): one scenario per user (config/profiles.js); the scenario's env says which flow, which login
+// (USER_VU) and which run / worker / period (USER_LOCAL, the number within the flow) this user has.
+export async function mixed() {
+  const flow = __ENV.USER_FLOW;
+  const vu = parseInt(__ENV.USER_VU, 10);
+  const local = parseInt(__ENV.USER_LOCAL, 10);
+  if (__ENV.DEBUG_SHOTS) console.log(`mixed: user ${vu + 1} runs ${flow} (number ${local + 1} in this flow)`);
+  await userSession(flow, vu, local);
+}
