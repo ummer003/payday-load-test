@@ -61,7 +61,11 @@ async function openTab(page, name, labels) {
 
 export async function bankingFlow(page, env) {
   const opened = await timed(page, 'banking', () => page.goto(`${env.baseUrl}/banking`), '//main//*[contains(normalize-space(.), "Ready to build")]');
-  if (!opened) return false;
+  if (!opened) {
+    for (const [name] of STEPS) bankTabOk.add(false, { tab: name }); // no tab could be tried: each counts as failed
+    check(false, { 'banking page opened': (v) => v });
+    return false;
+  }
   await think(page);
   for (const [name, labels] of STEPS) {
     // back to the Banking start page so each step begins from the same place

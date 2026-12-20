@@ -189,12 +189,12 @@ export async function lockInvoiceFlow(page, env, item, metrics) {
   M = metrics || DEFAULT_METRICS;
   const period = periodText(item.start);
   let ok = await step('open_payroll', async () => { await openPayroll(page, env, item.project); return true; });
-  if (!ok) return false;
+  if (!ok) { M.cycleOk.add(false); return false; }
 
   // a Draft run for the period left by the last pass (or by setup) is used; otherwise a new one is created
   if ((await count(page, rowXp(item.project, period, 'Draft'))) === 0) {
     ok = await step('create_run', () => createRun(page, item));
-    if (!ok) return false;
+    if (!ok) { M.cycleOk.add(false); return false; }
     await openPayroll(page, env, item.project);
   }
   const steps = [

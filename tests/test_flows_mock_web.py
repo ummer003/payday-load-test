@@ -103,6 +103,12 @@ runs.append({"project": "LT-Dead-0026", "workers": 26, "index": 0, "start": "202
 runs.append({"project": "LT-Missing-0177", "workers": 177, "start": "2026-12-06", "end": "2026-12-12", "pay_date": "2026-12-30", "path": "/projects/px/payroll/runs/missing"})
 runs.append({"project": "LT-Big-0175", "workers": 175, "start": "2026-12-06", "end": "2026-12-12", "pay_date": "2026-12-30", "path": "/projects/pb/payroll/runs/rb"})
 json.dump({"target": "local03", "runs": runs}, open(P + "/data/bigprojects.local.json", "w"))
+# data for the "pages that do not open" section (every path leads to a page that is missing or has nothing to work with)
+json.dump({"users": [{"email": f"admin{i}@x.com", "password": "pw"} for i in range(2)]}, open(P + "/data/users.local.json", "w"))
+json.dump({"target": "local03", "items": [{"project": "LT-Proj-0001", "worker": "LT W001-01", "entry_week_start": "2027-01-03", "week_start": "2026-12-13",
+                                          "week_label": "13 Dec - 19 Dec 2026", "path": "/projects/px/engagements/e1"}]}, open(P + "/data/timecards.local.json", "w"))
+json.dump({"target": "local03", "runs": [{"project": "LT-Proj-0001", "start": "2026-12-06", "end": "2026-12-12", "pay_date": "2026-12-30",
+                                         "path": "/projects/px/payroll/runs/missing"}]}, open(P + "/data/runs.local.json", "w"))
 FAILS, PASSES = [], 0
 
 
@@ -127,9 +133,35 @@ def k6(name, *envs):
     return r, out, r.stdout + r.stderr
 
 
+def k6_start(name, *envs):
+    """same as k6() but does not wait: returns (process, out folder)"""
+    out = os.path.join(TMP, "out-" + name)
+    os.makedirs(out)
+    cmd = ["k6", "run", "-e", "PROFILE=check", "-e", "TARGET=local03", "-e", "USERS_FILE=users-10.local.json", "-e", "OUT_DIR=" + out.replace("\\", "/"),
+           "--no-thresholds", "--out", f"json={out}/samples.json"]
+    for e in envs:
+        cmd += ["-e", e]
+    return subprocess.Popen(cmd + ["main.js"], cwd=P, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                            env=dict(os.environ, K6_BROWSER_HEADLESS="true")), out
+
+
 def points(out, metric):
     return [json.loads(l)["data"] for l in open(out + "/samples.json") if f'"{metric}"' in l and '"Point"' in l]
 
+
+print("== pages that do not open / nothing to work with: every flow must leave FAILED samples, never nothing")
+# k6 judges a rate threshold over zero samples as passed, so a flow that returns early without a sample shows green
+CASES = [("payroll-calc", "payroll_calc_ok"), ("timecard-copy", "timecard_copy_ok"), ("timecard-entry", "timecard_entry_ok"),
+         ("reports", "report_ok"), ("banking", "banking_tab_ok"), ("search", "search_ok")]
+procs = [(flow, metric) + k6_start("silent-" + flow, "FLOW=" + flow) for flow, metric in CASES]
+for flow, metric, proc, out in procs:
+    proc.communicate(timeout=300)
+    vals = [p["value"] for p in points(out, metric)]
+    ok(f"{flow}: {metric} has failed samples and no success", len(vals) >= 1 and all(v == 0 for v in vals), f"{vals}")
+if os.environ.get("ONLY") == "silent":
+    print(f"\n{PASSES} passed, {len(FAILS)} failed" + (": " + "; ".join(FAILS) if FAILS else ""))
+    shutil.rmtree(TMP, ignore_errors=True)
+    sys.exit(1 if FAILS else 0)
 
 print("== r-step: 2 users, 6 runs, one calculation at a time")
 r, out, text = k6("rstep", "FLOW=r-step", "VUS=2", "R_RUNS=6", "R_SYNC_S=25")

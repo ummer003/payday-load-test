@@ -91,16 +91,23 @@ async function enterDay(page, day, timeIn, timeOut) {
   return ok;
 }
 
+// A pass that could not even try to enter time is a FAILED pass. (k6 judges a rate threshold over zero samples as passed.)
+function notTried() {
+  entryOk.add(false, { day: 'not_tried' });
+  check(false, { 'timecard entered': (v) => v });
+  return false;
+}
+
 export async function timecardEntryFlow(page, env, item) {
   const week = item.entry_week_start;
-  if (!week) { console.warn(`timecard entry: no entry_week_start for ${item.worker}`); return false; }
+  if (!week) { console.warn(`timecard entry: no entry_week_start for ${item.worker}`); return notTried(); }
   const opened = await timed(page, 'timecard_page', async () => {
     await page.goto(`${env.baseUrl}${item.path}`);
     await page.locator('//*[self::button or @role="tab"][normalize-space(.)="All Timecards" or normalize-space(.)="Timecards"]').first().click();
   }, 'text=Total Working Hours');
-  if (!opened) return false;
+  if (!opened) return notTried();
   await page.waitForTimeout(3000);
-  if (!(await goToWeek(page, week))) { console.warn(`timecard entry ${item.worker}: could not reach week ${week}`); return false; }
+  if (!(await goToWeek(page, week))) { console.warn(`timecard entry ${item.worker}: could not reach week ${week}`); return notTried(); }
 
   // the week must be empty before we start, otherwise we would delete somebody's days
   const before = await page.evaluate(() => Array.from(document.querySelectorAll('table tbody input[placeholder="HH:MM AM/PM"]')).filter((i) => i.value && i.value.trim() !== '').length);
@@ -111,7 +118,7 @@ export async function timecardEntryFlow(page, env, item) {
     console.warn(`timecard entry ${item.worker} ${week}: CLEANUP_FIRST deleted ${total} leftover day(s)`);
     return false;
   }
-  if (before > 0) { console.warn(`timecard entry ${item.worker} ${week}: week already has ${before} filled day(s) - not entering`); return false; }
+  if (before > 0) { console.warn(`timecard entry ${item.worker} ${week}: week already has ${before} filled day(s) - not entering`); return notTried(); }
 
   let allOk = true;
   for (const [day, tin, tout] of DAYS) {

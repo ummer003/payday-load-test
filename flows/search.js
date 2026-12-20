@@ -65,10 +65,10 @@ async function searchFor(page, name, term, expectRows) {
 export async function searchFlow(page, env) {
   for (const [name, path] of LISTS) {
     const opened = await timed(page, name, () => page.goto(`${env.baseUrl}${path}`));
-    if (!opened) continue;
+    if (!opened) { searchOk.add(false, { page: name }); check(false, { [`${name} list opened for the search`]: (v) => v }); continue; }
     for (let t = 0; t < 80 && (await rowCount(page)) === 0; t++) await page.waitForTimeout(250); // wait for the rows (max 20 s)
     const term = await firstWord(page);
-    if (!term) { console.warn(`search ${name}: no row to take a search word from`); continue; }
+    if (!term) { console.warn(`search ${name}: no row to take a search word from`); searchOk.add(false, { page: name }); check(false, { [`${name} has a row to search for`]: (v) => v }); continue; }
     await think(page);
     await searchFor(page, name, term, true);
     await think(page);

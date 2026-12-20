@@ -122,7 +122,12 @@ async function ensureClosed(page, env) {
 
 export async function reportsFlow(page, env) {
   const opened = await timed(page, 'reports_page', () => page.goto(`${env.baseUrl}/reports`), 'text=Reports Catalogue');
-  if (!opened) return false;
+  if (!opened) {
+    // none of the reports could be tried: each counts as failed (otherwise the report ok-rate would judge nothing)
+    for (const [, , key] of REPORTS) reportOk.add(false, { report: key });
+    check(false, { 'reports page opened': (v) => v });
+    return false;
+  }
   await page.waitForTimeout(2000);
   for (const [name, kind, key] of REPORTS) {
     // a report that cannot be run (not found, click blocked) counts as FAILED (report_ok) but never ends the user's session
