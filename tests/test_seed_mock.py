@@ -295,6 +295,16 @@ def main():
         c3, ov = run("--verify")
         ok(f"{title}: first run stops, second finishes, verify clean", c1 == 1 and c2 == 0 and c3 == 0 and counts() == EXP, f"{c1}/{c2}/{c3} {counts()} {ov[-200:]}")
 
+    print("== duplicate-day probe")
+    world()
+    run("--yes")
+    pr = lambda *a: subprocess.run([sys.executable, W + "/seed/probe_duplicate_day.py", "--plan", W + "/plan.mock.json", *a], capture_output=True, text=True, cwd=W)
+    days0 = len(S["days"])
+    r = pr()
+    ok("probe without --yes: posts nothing", r.returncode != 0 and len(S["days"]) == days0 and "dry run" in r.stdout + r.stderr, r.stdout + r.stderr)
+    r = pr("--yes")
+    ok("probe with --yes: the mock refuses the duplicate, the script says REFUSED, no extra day", r.returncode == 0 and "HTTP 409" in r.stdout and "REFUSED" in r.stdout and len(S["days"]) == days0, r.stdout + r.stderr)
+
     print("== verify catches damage; older manifests")
     world()
     run("--yes")
