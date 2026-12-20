@@ -51,46 +51,29 @@ def main():
         client = m["clients"][0]
         p = api.call("POST", "/projects", json={"project_name": pname, "client_id": client["id"],
                                                 "start_date": "2026-01-01", "end_date": "2026-12-31"})
-        api.call("PUT", f"/projects/{p['id']}/access/roles", json={"roles": ["PAYMASTER", "PAYMASTER_ADMIN"]})
-        rec = {"project_id": p["id"], "project": pname, "client_id": client["id"], "workers": [], "engagements": []}
-        m["big"].append(rec)
+        rec = {"project_id": p["id"], "project": pname, "client_id": client["id"], "workers": [], "engagements": [], "roles_set": False}
+        m["big"].append(rec)  # written at once: a stop before the roles call must not lose the project (its name would be refused again)
+        s.save_manifest(m)
+    if rec.get("roles_set") is False:  # (older records have no such key: roles were set)
+        api.call("PUT", f"/projects/{rec['project_id']}/access/roles", json={"roles": ["PAYMASTER", "PAYMASTER_ADMIN"]})
+        rec["roles_set"] = True
         s.save_manifest(m)
     pid, cid = rec["project_id"], rec["client_id"]
-    built = {w["name"] for w in rec["workers"]}
     area = 500 + (a.workers % 99)  # SSN area 5xx, different per project size
+    save = lambda: s.save_manifest(m)
 
     def build(w):
         name = f"LB{tag} W{w:03d}"
-        if name in built:
-            return
         sess = s.Api(s.APIS[a.env])
         sess.s.headers["Authorization"] = api.s.headers["Authorization"]
-        wk = sess.call("POST", "/workers", json={
+        wbody = {
             "first_name": "LB", "last_name": f"{tag} W{w:03d}", "date_of_birth": "1990-01-15", "gender": "male",
             "ssn": f"{area}-{w // 100 + 10 + span * a.index:02d}-{w % 100 + 1000:04d}", "tin_type": "SSN",
             "email": f"lb{tag}.w{w:03d}@yopmail.com", "address_line1": "100 Load Test St", "state_name": "California",
             "city_name": "Los Angeles", "county_name": "Los Angeles", "zip_code": "90001", "worker_type": "individual",
-            "default_federal_filing_status_id": tpl["federal_filing_status_id"]})
-        en = sess.call("POST", "/engagements", json={
-            "worker_id": wk["id"], "client_id": cid, "project_id": pid, "worker_classification": "EMPLOYEE_W2",
-            "hire_date": HIRE, "job_title": "Site Rep", "employee_type": "CREW",
-            "work_location_state_id": tpl["work_location_state_id"], "work_location_county_id": tpl["work_location_county_id"],
-            "work_location_city_id": tpl["work_location_city_id"], "work_location_zip_id": tpl["work_location_zip_id"],
-            "pay_type": "hourly", "pay_rate": "30.00", "payroll_type": "non_union", "overtime_eligible": True,
-            "pay_frequency": "weekly", "standard_hours_per_day": "8.00", "ot_hourly_rate": "30.00", "ot_law": "daily",
-            "federal_filing_status_id": tpl["federal_filing_status_id"],
-            "state_filing_statuses": [{"state_id": tpl["work_location_state_id"], "filing_status_id": tpl["federal_filing_status_id"],
-                                       "is_home_state": True}]})
-        with lock:  # record the worker as soon as it exists, so a crash never leaves it unknown
-            rec["workers"].append({"id": wk["id"], "name": name})
-            rec["engagements"].append({"id": en["id"], "worker": name})
-            s.save_manifest(m)
-        for d in range(1, 6):
-            day = PERIOD_START + timedelta(days=d)
-            at = lambda h, mi=0: datetime(day.year, day.month, day.day, h, mi).isoformat()
-            sess.call("POST", "/timecards/days", json={
-                "engagement_id": en["id"], "work_date": str(day), "day_of_week": d,
-                "time_in": at(8), "time_out": at(17), "meal_break_1_out": at(12), "meal_break_1_in": at(12, 30)})
+            "default_federal_filing_status_id": tpl["federal_filing_status_id"]}
+        # a worker already complete is skipped inside; a missing engagement or missing days are added (stopped run)
+        s.build_worker(sess, tpl, rec, name, wbody, cid, pid, PERIOD_START, HIRE, save, lock)
 
     todo = [w for w in range(1, a.workers + 1)]
     done = 0
@@ -100,7 +83,6 @@ def main():
             if done % 10 == 0:
                 print(f"  {done}/{a.workers} workers done ({time.time() - t0:.0f} s)")
 
-    # a worker whose engagement exists but whose days failed halfway is not detected here: the check below counts days per run
     if not rec.get("run_id"):
         run = api.call("POST", "/payroll-runs", json={
             "project_id": pid, "pay_period_start": str(PERIOD_START), "pay_period_end": str(PERIOD_END),
@@ -109,7 +91,9 @@ def main():
         s.save_manifest(m)
     print(f"run {rec['run_id']} created, {len(rec['engagements'])} engagements ({time.time() - t0:.0f} s)")
 
-    if a.calculate:
+    if a.calculate and rec.get("calculated"):
+        print("calculate: skipped, this run was already calculated by the seed (rec 'calculated' in the manifest)")
+    elif a.calculate:
         t1 = time.time()
         api.call("POST", f"/payroll-runs/{rec['run_id']}/calculate")
         while True:
@@ -118,6 +102,9 @@ def main():
                 break
             time.sleep(5)
         print(f"calculate: {st['status']} in {time.time() - t1:.0f} s, checks {st['check_count']}, errors {st['error_count']}")
+        if st["status"] not in ("QUEUED", "CALCULATING", "RE_CALCULATING"):
+            rec["calculated"] = True
+            save()
 
     path = os.path.join(s.ROOT, "data", "bigprojects.local.json")
     data = json.load(open(path)) if os.path.exists(path) else {"target": a.env, "runs": []}

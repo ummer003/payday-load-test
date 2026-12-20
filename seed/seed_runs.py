@@ -43,46 +43,29 @@ def main():
     t0 = time.time()
     for n, proj in enumerate(todo):
         k = int(proj["name"].rsplit("-", 1)[1])
-        rec = next((x for x in m["seeded"] if x["project_id"] == proj["id"]), None)  # half-built project: reuse its workers
-        fresh = rec is None
-        if fresh:
+        rec = next((x for x in m["seeded"] if x["project_id"] == proj["id"]), None)  # half-built project (stopped run): finish it
+        if rec is None:
             rec = {"project_id": proj["id"], "project": proj["name"], "client_id": proj["client_id"], "workers": [], "engagements": []}
             m["seeded"].append(rec)
-        for w in range(1, (a.workers if fresh else 0) + 1):
+        save = lambda: s.save_manifest(m)
+        for w in range(1, a.workers + 1):
             ssn = f"400-{k % 90 + 10:02d}-{w:04d}" if k < 90 else f"401-{k % 90 + 10:02d}-{w:04d}"
-            name = f"LT W{k:03d}-{w:02d}"
-            wk = api.call("POST", "/workers", json={
+            wbody = {
                 "first_name": "LT", "last_name": f"W{k:03d}-{w:02d}", "date_of_birth": "1990-01-15", "gender": "male",
                 "ssn": ssn, "tin_type": "SSN", "email": f"lt.w{k:03d}.{w:02d}@yopmail.com",
                 "address_line1": "100 Load Test St", "state_name": "California", "city_name": "Los Angeles",
                 "county_name": "Los Angeles", "zip_code": "90001", "worker_type": "individual",
-                "default_federal_filing_status_id": tpl["federal_filing_status_id"]})
-            en = api.call("POST", "/engagements", json={
-                "worker_id": wk["id"], "client_id": proj["client_id"], "project_id": proj["id"],
-                "worker_classification": "EMPLOYEE_W2", "hire_date": HIRE, "job_title": "Site Rep", "employee_type": "CREW",
-                "work_location_state_id": tpl["work_location_state_id"], "work_location_county_id": tpl["work_location_county_id"],
-                "work_location_city_id": tpl["work_location_city_id"], "work_location_zip_id": tpl["work_location_zip_id"],
-                "pay_type": "hourly", "pay_rate": "30.00", "payroll_type": "non_union", "overtime_eligible": True,
-                "pay_frequency": "weekly", "standard_hours_per_day": "8.00", "ot_hourly_rate": "30.00", "ot_law": "daily",
-                "federal_filing_status_id": tpl["federal_filing_status_id"],
-                "state_filing_statuses": [{"state_id": tpl["work_location_state_id"], "filing_status_id": tpl["federal_filing_status_id"],
-                                           "is_home_state": True}]})
-            rec["workers"].append({"id": wk["id"], "name": name})
-            rec["engagements"].append({"id": en["id"], "worker": name})
-            s.save_manifest(m)
-            for d in range(1, 6):  # Mon..Fri of the period, 08:00-17:00, 30 min meal
-                day = PERIOD_START + timedelta(days=d)
-                at = lambda h, mi=0: datetime(day.year, day.month, day.day, h, mi).isoformat()
-                api.call("POST", "/timecards/days", json={
-                    "engagement_id": en["id"], "work_date": str(day), "day_of_week": d,
-                    "time_in": at(8), "time_out": at(17), "meal_break_1_out": at(12), "meal_break_1_in": at(12, 30)})
-        run = api.call("POST", "/payroll-runs", json={
-            "project_id": proj["id"], "pay_period_start": str(PERIOD_START), "pay_period_end": str(PERIOD_END),
-            "pay_date": str(PAY_DATE), "pay_frequency": "WEEKLY", "run_name": f"LT run {k:03d}"})
-        rec["run_id"] = run["run_id"]
-        s.save_manifest(m)
-        print(f"{proj['name']}: {a.workers} workers, run {run['run_number']} ({time.time() - t0:.0f} s)")
-        if n == 0 and not a.no_check:
+                "default_federal_filing_status_id": tpl["federal_filing_status_id"]}
+            s.build_worker(api, tpl, rec, f"LT W{k:03d}-{w:02d}", wbody, proj["client_id"], proj["id"], PERIOD_START, HIRE, save)
+        new_run = not rec.get("run_id")
+        if new_run:
+            run = api.call("POST", "/payroll-runs", json={
+                "project_id": proj["id"], "pay_period_start": str(PERIOD_START), "pay_period_end": str(PERIOD_END),
+                "pay_date": str(PAY_DATE), "pay_frequency": "WEEKLY", "run_name": f"LT run {k:03d}"})
+            rec["run_id"] = run["run_id"]
+            save()
+            print(f"{proj['name']}: {a.workers} workers, run {run['run_number']} ({time.time() - t0:.0f} s)")
+        if n == 0 and new_run and not a.no_check:
             r = api.call("POST", f"/payroll-runs/{rec['run_id']}/calculate")
             print("check calculate answered:", json.dumps(r, default=str)[:200])
 

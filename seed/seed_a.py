@@ -12,7 +12,8 @@ Rules
 - Projects: opened to PAYMASTER + PAYMASTER_ADMIN by role (one call per project) so every load user sees them.
 - Needs the API (not the screen). API addresses per env are below; add an env there before using it.
 """
-import argparse, json, os, sys, time
+import argparse, contextlib, json, os, sys, time
+from datetime import datetime, timedelta
 import requests
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -87,6 +88,52 @@ def load_manifest(env):
 
 def save_manifest(m):
     json.dump(m, open(manifest_path(m["env"]), "w", encoding="utf-8"), indent=1)
+
+
+def build_worker(api, tpl, rec, name, wbody, client_id, project_id, period_start, hire, save, lock=None):
+    """Create ONE seeded worker: worker > engagement > Mon-Fri timecard days (08:00-17:00, 30 min meal), and write every step to
+    rec (the project's manifest record) at once, so a stopped run is finished by running it again: a worker already created is not
+    created twice (its SSN would be refused), a missing engagement or missing days are added.
+    rec["engagements"][i]["days"] = day numbers done (1 = Monday). An engagement WITHOUT a "days" key was made by an older
+    version of the seed, which always finished the days: it is taken as complete. `save` writes the manifest; `lock` guards
+    rec + save when several threads build workers of one project (seed_big.py)."""
+    lock = lock or contextlib.nullcontext()
+    w = next((x for x in rec["workers"] if x["name"] == name), None)
+    if w is None:
+        wk = api.call("POST", "/workers", json=wbody)
+        with lock:
+            w = {"id": wk["id"], "name": name}
+            rec["workers"].append(w)
+            save()
+    en = next((x for x in rec["engagements"] if x["worker"] == name), None)
+    if en is None:
+        e = api.call("POST", "/engagements", json={
+            "worker_id": w["id"], "client_id": client_id, "project_id": project_id,
+            "worker_classification": "EMPLOYEE_W2", "hire_date": hire, "job_title": "Site Rep", "employee_type": "CREW",
+            "work_location_state_id": tpl["work_location_state_id"], "work_location_county_id": tpl["work_location_county_id"],
+            "work_location_city_id": tpl["work_location_city_id"], "work_location_zip_id": tpl["work_location_zip_id"],
+            "pay_type": "hourly", "pay_rate": "30.00", "payroll_type": "non_union", "overtime_eligible": True,
+            "pay_frequency": "weekly", "standard_hours_per_day": "8.00", "ot_hourly_rate": "30.00", "ot_law": "daily",
+            "federal_filing_status_id": tpl["federal_filing_status_id"],
+            "state_filing_statuses": [{"state_id": tpl["work_location_state_id"], "filing_status_id": tpl["federal_filing_status_id"],
+                                       "is_home_state": True}]})
+        with lock:
+            en = {"id": e["id"], "worker": name, "days": []}
+            rec["engagements"].append(en)
+            save()
+    if "days" not in en:
+        return
+    for d in range(1, 6):
+        if d in en["days"]:
+            continue
+        day = period_start + timedelta(days=d)
+        at = lambda h, mi=0: datetime(day.year, day.month, day.day, h, mi).isoformat()
+        api.call("POST", "/timecards/days", json={
+            "engagement_id": en["id"], "work_date": str(day), "day_of_week": d,
+            "time_in": at(8), "time_out": at(17), "meal_break_1_out": at(12), "meal_break_1_in": at(12, 30)})
+        with lock:
+            en["days"].append(d)
+            save()
 
 
 def main():

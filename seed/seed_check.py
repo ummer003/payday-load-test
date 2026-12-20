@@ -275,6 +275,15 @@ def verify(plan):
     rep.add("PASS" if len(seeded) == pu["projects"] and not bad else "FAIL", "per-user projects",
             f"{len(seeded)} with a run (plan {pu['projects']}), workers per project wrong in: {bad}" if bad else f"{len(seeded)} with a run, {pu['workers']} workers each")
 
+    def day_gaps(recs):
+        """engagements (of the manifest records) whose 5 timecard days are not all recorded; older records without the list are skipped"""
+        known = [e for r in recs for e in r["engagements"] if "days" in e]
+        return [f"{r['project']}/{e['worker']}" for r in recs for e in r["engagements"] if "days" in e and len(e["days"]) != 5], len(known)
+    gaps, known = day_gaps(seeded)
+    if known:
+        rep.add("FAIL" if gaps else "PASS", "per-user timecard days", f"{len(gaps)} of {known} workers miss days: {gaps[:3]}" if gaps else f"all {known} workers have their 5 days recorded")
+    else:
+        rep.add("SKIP", "per-user timecard days", "manifest has no day records (made by an older seed version)")
     big_recs, want_big = [], []
     for b in plan.get("big", []):
         for i in range(b.get("projects", 1)):
@@ -288,6 +297,11 @@ def verify(plan):
         else:
             ok = len(r["workers"]) == w == len(r["engagements"]) and r.get("run_id")
             rep.add("PASS" if ok else "FAIL", name, f"{len(r['workers'])} workers, {len(r['engagements'])} engagements, run {'yes' if r.get('run_id') else 'MISSING'} (plan {w})")
+    gaps, known = day_gaps([r for r in big_recs if r])
+    if known:
+        rep.add("FAIL" if gaps else "PASS", "big-project timecard days", f"{len(gaps)} of {known} workers miss days: {gaps[:3]}" if gaps else f"all {known} workers have their 5 days recorded")
+    elif big_recs:
+        rep.add("SKIP", "big-project timecard days", "manifest has no day records (made by an older seed version)")
     lk = plan.get("lock")
     if lk:
         n = sum(1 for x in m.get("lock", []) if lk["start"] <= x["date"] <= lk["end"])
