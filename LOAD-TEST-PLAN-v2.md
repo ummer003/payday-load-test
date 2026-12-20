@@ -62,7 +62,7 @@ Client maximum today: 175 workers on one project, 400+ paychecks in one run. We 
 | R1 | many projects | **450** | client's biggest run (400+) rounded up |
 | R2 | many projects | **600** | 1.5x biggest run |
 | R3 | many projects | **800** | ~2x, stress; not pass/fail |
-Assumption **[decide]**: "paychecks in a run" can be more than workers on one project because a run can cover many projects / weeks. B-steps = one big project; R-steps = one run with many projects. If a run is always one project, drop R and use B up to 500+.
+**DECIDED 20 Dec (client answer): the client's 400+ paychecks are spread over DIFFERENT projects.** A payroll run belongs to one project, so an R-step = many runs (one per project) calculated around the same time by a few browsers. Pool: 32 projects x 25 workers (25 = client average; the split is ours). R1 = 18 runs, R2 = 24 runs, R3 = 32 runs. B-steps = one project with 175 / 250 / 300 workers. Flows: `big-run` (B), `r-step` (R). Seed plan: `seed/plan.bigsteps.example.json`.
 Per step measure (1 user alone first): calculate, open the run, lock, generate invoice + PDF, payroll register / journal reports, check print, DD (ACH) file build.
 Then repeat B2 and R1 **while S1 users work in the background** (real day: big run + 5 people).
 Needs the seed (or a script that builds the big project: workers, engagement, timecards).
@@ -83,11 +83,12 @@ Lock-invoice: separate runs only (it leaves voided runs and draft invoices); max
 - Per-flow screen time: 1-user baseline (slowest) x 3, floor 2 s (agreed 11 Dec, `baseline.py`). The 5-user and 10-user steps must stay within it.
 - Errors: **< 1 %** failed steps, 0 data errors (wrong totals, duplicate paychecks) **[decide]**.
 - Time to calculate big run **[decide, proposal]**: B1 and R1 within 10 min, R2 within 15 min; client to confirm what is acceptable.
-- Reports **[decide, proposal]**: register / journal ready within 60 s at S1; invoice-register report stayed Queued > 120 s on 1 of 3 solo runs on 11 Dec -> app finding to retest.
+- Reports **[decide, proposal]** (also open: the report ok-rate limit): register / journal ready within 60 s at S1; invoice-register report stayed Queued > 120 s on 1 of 3 solo runs on 11 Dec -> app finding to retest.
 - Soak: last hour times within 20 % of first hour; no growth in memory (dev monitor).
 - Server numbers (CPU %, memory, DB connections) must be recorded for every run; sizing conclusion = the lowest server that holds S2 with 130 % data.
 
 ## 8. Order of work
+**Status 20 Dec 2026:** steps 2-4 done on LOCAL_03 for the small seed (1-user baseline done, real thresholds applied); 5-user runs done 19-20 Dec. Built but NOT yet run on a real app: the seed orchestrator (`seed/seed_all.py`), flows `big-run` and `r-step` (mock-tested only). Not done: 250/300 + R pool seed, banking build, 10-user run, soaks, B/R steps. The ordered list for the first real run is `RUN-DAY-CHECKLIST.md`; current state is in `CLAUDE.md` section 5.
 1. Dev questions (section 9) + environment for the run.
 2. Read API schemas; write seed + cleanup scripts; create the 7 accounts; project access.
 3. Seed 25 %; precheck; login + Paymaster check for all users; 5-user mixed dry run.

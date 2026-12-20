@@ -1,7 +1,7 @@
 # Setting up the load-test robot on a new computer
 
 Read `CLAUDE.md` first (goal, decisions, rules). This file is the practical checklist for a computer that has never run this test.
-Written 19 Dec 2026. Nothing here has been run on a second computer yet, so treat every step as unverified until it passes, and report what actually happens.
+Written 19 Dec 2026, refreshed 20 Dec 2026 (new seed, `big-run` / `r-step` flows, tests, run-day checklist). Nothing here has been run on a second computer yet, so treat every step as unverified until it passes, and report what actually happens.
 
 ## 0. Ask the user these first (do not guess)
 1. Which operating system is this computer? The scripts (`run.ps1`, `precheck.ps1`, `baseline.ps1`) are **Windows PowerShell**. On Mac/Linux they will not run as they are (see section 5).
@@ -35,6 +35,8 @@ Copy the whole `D:\Payday_QA\08_Automation\load-test` folder, **including `data\
 Do NOT expect to find on the new computer, and do not try to recreate:
 - `D:\Payday_QA\08_Automation\pw\` (the Playwright automation) and `d:\payday-documentation\.env` (admin login). The four scripts in `setup\` (`l03_*.py`) need both and the app on `localhost`, so they only run on the main PC. They are one-time data builders, already run; ignore them here.
 - The main PC's Claude memory. Everything you need is in `CLAUDE.md`, `README.md`, `LOAD-TEST-PLAN-v2.md` and this file.
+Also not in git, and needed on a robot PC that will seed or verify: `seed\envs.local.json` (git-ignored; maps the environment name, e.g. `local03`, to the main PC's backend address like `http://<IP>:8000/api/v1`; without it the seed scripts talk to `localhost`) and your own `seed\plan.*.json` copies of the example plans. `config\environments.js` is also edited per computer (section 4) and is deliberately not committed.
+A fresh clone has NO `seed\manifest.<env>.json`. Running `seed_all.py --yes` from a PC without the manifest would create the data a second time, so never do it without asking the user.
 The passwords in `data\*.local.json` are real test logins: keep the files in this folder only, do not paste them into chat or other files.
 
 ## 3. Check the folder after copying (read-only)
@@ -75,6 +77,8 @@ $env:STAGGER = "40"; .\run.ps1 -Profile load -Flow mixed -Vus 5 -UsersFile users
 ```
 - Precheck notes: it always WARNs about `node` processes because Claude Code itself runs on node; that one warning is expected. Free-RAM and CPU checks are the robot computer's.
 - Reports are in `results\<time>-<flow>-<profile>-<target>\report.html` + `summary.json`.
+- Big-project and many-run steps (ask the user first; see `RUN-DAY-CHECKLIST.md` for the order): `.\run.ps1 -Flow big-run -BigWorkers 175 ...` (add `-BigLock` for the lock-invoice cycle, which leaves records) and `.\run.ps1 -Flow r-step -RRuns 18 -RSync 60 ...`; summary with `python rstep.py`. They need the data from `seed\plan.bigsteps.example.json` (250/300 workers and the 32 x 25 pool are not seeded yet).
+- After changing anything in `seed\`, `main.js`, `flows\` or `lib\`, run the mock tests (`tests\README.md`): `python tests\test_seed_mock.py` (about 30 s) and `python tests\test_flows_mock_web.py` (about 5 min; needs k6).
 - **Mac/Linux:** the `.ps1` files will not run. The equivalent is: set `K6_BROWSER_HEADLESS=true`, `K6_WEB_DASHBOARD=true`, `K6_WEB_DASHBOARD_EXPORT=<out>/report.html`, `K6_BROWSER_EXECUTABLE_PATH=<chrome>`, then
   `k6 run -e PROFILE=check -e TARGET=local03 -e FLOW=mixed -e USERS_FILE=users-10.local.json -e OUT_DIR=<out> --summary-export <out>/summary.json main.js` (see `run.ps1` for the optional `-e VUS`, `-e DURATION`, `-e MIX`, `-e STAGGER`). `baseline.py` works on any OS. Ask the user before building a Mac/Linux runner; it is a change to the folder.
 
@@ -104,3 +108,4 @@ Today's records were prepared in Dec 2026 and are date-bound:
 4. `.\run.ps1 -Profile check -Flow read-only` (1 user, one pass). Compare with the 10 Dec result in README (login ~9 s, other pages 2.7-5.4 s).
 5. Then the 1-user mixed dry run, then the 1-user baseline (`.\baseline.ps1`, about 40 min, **includes lock-invoice which leaves Voided runs + draft invoices: ask the user before running it**), then the 5-user run.
 After each step, tell the user the result in plain words before going on.
+For anything beyond the 5-user run (seeding the big projects, B/R steps, 10 users, soaks) follow `RUN-DAY-CHECKLIST.md`; it has the STOP-AND-ASK points. Current status: `CLAUDE.md` section 5.
