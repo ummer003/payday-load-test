@@ -7,6 +7,7 @@ Files in this folder you should know about:
 - `SETUP-NEW-DEVICE.md` = checklist for a computer that has never run this test (software to install, what to copy, network checks, date-bound data, caveats). **If this is a new computer, do that file first.**
 - `MAIN-PC-START-FOR-LAN.md` = what the user must start on the main PC so this computer can reach the app (you cannot do it from here).
 - `README.md` = every flow, profile, script and past result. `LOAD-TEST-PLAN-v2.md` = the agreed numbers.
+- `RUN-DAY-CHECKLIST.md` = ordered steps for the first run on a real environment. `tests/README.md` = mock tests for seed and flows (run them after changing either). `DEV-NOTE-*.md` = notes for dev/ops (the user sends them). `seed/seed_all.py` = the seed entry point (plans in `seed/plan.*.example.json`).
 
 ## 1. Goal
 Show, with numbers, that PayDay (payroll app, FastAPI backend + React frontend + Celery workers) holds the client's real usage and some growth:
@@ -36,7 +37,7 @@ Client numbers behind this: ~150 active clients, 751+ new projects/year, ~500 wo
 - This folder holds the **robot side** only: k6 + Chrome (+ Python `requests` for seed scripts). k6 must reach the app over the network.
 - Hard-coded `localhost` that must point to the main PC when the robots run elsewhere:
   - `config/environments.js` -> `local03.baseUrl` is `http://localhost:8080`. On the second computer's copy, change that address to `http://<main-PC-IP>:8080` and KEEP the name `local03` (the data files are labelled `local03`; a new name would fail the precheck). Never edit the main PC's copy.
-  - `seed/seed_a.py` -> `APIS = {"local03": "http://localhost:8000/api/v1"}` (the other seed scripts reuse it).
+  - `seed/seed_a.py` -> `APIS = {"local03": "http://localhost:8000/api/v1"}` (the other seed scripts reuse it). It is merged with `seed/envs.local.json` (git-ignored): put the main PC's backend address there instead of editing the script.
 - The main PC must be started with the app reachable on the LAN (backend `--host 0.0.0.0`, frontend `npm run dev -- --host`, `VITE_API_BASE_URL` = main PC IP:8000, backend `CORS_ORIGINS` containing `http://<IP>:8080`, firewall open for 8000/8080). If the login screen loads but data/login fails, suspect CORS or a wrong API URL first.
 - The data (users, projects, workers, timecards, runs, the 175-worker project) lives in the database on the main PC, not in this folder. This folder only holds the ids/paths in `data/*.local.json`. A second computer cannot rebuild it unless the app is reachable.
 - Machine limit seen on the main PC (i5, 8 GB, app running on it too): 7 Chrome users crashed. That is why the robots move to a bigger machine. Run `.\precheck.ps1 -Vus 5` before every run (read-only: tools, app answers, logins, data files, free RAM).
@@ -48,24 +49,31 @@ Client numbers behind this: ~150 active clients, 751+ new projects/year, ~500 wo
 - **Never type a wrong password:** 5 wrong passwords lock the account for 60 minutes.
 - Each user has its own project (LT-Proj-0001..10), 5 workers, 1 unlocked payroll run (pay date 30 Dec 2026): `data/runs.local.json`, `data/timecards.local.json`.
   qa-loadtest-1..3 (hand-made) do NOT work; ignore them.
-- Big projects: `LT-Big-0010` (probe) and `LT-Big-0175` (175 workers, calculated once in 150 s). Run paths in `data/bigprojects.local.json`. No flow uses them yet. 250 and 300 sizes: `python seed/seed_big.py --env local03 --workers 250` (about 4.6 s per worker, 175 took 16 min).
+- Big projects: `LT-Big-0010` (probe) and `LT-Big-0175` (175 workers, calculated once in 150 s). Run paths in `data/bigprojects.local.json`; the `big-run` and `r-step` flows read them. 250, 300 and the R pool: `python seed/seed_all.py --plan seed/plan.bigsteps.example.json --check-plan` first, then `--preflight`, then `--yes` only with the user's OK (about 4.6 s per worker, 175 took 16 min).
 - Seed scripts keep their log in `seed/manifest.<env>.json`. `seed/cleanup_a.py` deletes LT- projects/clients and **inactivates** users (deleting a user who has logged in crashes the API). Cleanup of workers/runs is untested.
 
-## 5. Status at 19 Dec 2026
+## 5. Status at 20 Dec 2026
 Done:
-- All flows built and checked with 1 user: read-only, search, payroll-calc, timecard-copy, timecard-entry, reports, banking (read-only), lock-invoice.
-- `-Flow mixed` works; mix 5 and 10 verified with `k6 inspect`.
-- Seed part A (users, LT- client + 20 projects), A2 (10 projects with workers/timecards/runs, all 10 runs calculate with 0 errors), B (175-worker project).
-- Seed verified by API and by the user's own screen check (2 users saw their projects/workers/timecards/runs).
+- All flows built and checked with 1 user: read-only, search, payroll-calc, timecard-copy, timecard-entry, reports, banking (read-only), lock-invoice. New: `big-run` (B-steps, `-BigWorkers`, `-BigLock`) and `r-step` (R-steps, `-RRuns`, `-RSync`, summary `rstep.py`). `-Flow mixed` works; mix 5 and 10 verified with `k6 inspect`.
+- 1-user baseline done (19 Dec) and real thresholds applied; 5-user mixed runs done 19-20 Dec on LOCAL_03 (only the report limits were crossed, while `maintenance.hot_cost_sweep` blocked the reports worker; see README).
+- Seed on LOCAL_03: part A (users, LT- client + projects), A2 (10 projects with workers/timecards/runs), B (175 workers). Verified by API and by the user's screen check.
+- Seed orchestrator built: `seed/seed_all.py` (plan-driven, resumable, `--check-plan`, `--dry-run`, `--preflight`, `--verify`, refuses to write without `--yes`). Example plans: `seed/plan.example.json`, `seed/plan.canary.example.json`, `seed/plan.bigsteps.example.json` (B1-B3 + R pool of 32 projects x 25 workers). Extra seeds: `seed_lock.py`, `capture_template.py`, `probe_duplicate_day.py`.
+- R-step decision: the client's 400+ paychecks are spread over DIFFERENT projects, so R-steps = many runs calculated at once (R1 = 18, R2 = 24, R3 = 32 runs of 25 workers; the 25 is our division).
+- Tests kept in `tests/` (mock only: seed 26 checks, flows 18 checks; see `tests/README.md`). Code review done, findings fixed. Silent-pass audit done: a flow that cannot open its page now records a failed sample (k6 treats a rate over zero samples as passed).
+- `RUN-DAY-CHECKLIST.md` = ordered steps for the first run on a real environment, with STOP-AND-ASK points. Dev notes written, NOT sent (the user sends): `DEV-NOTE-hot-cost-sweep.md`, `DEV-NOTE-load-environment-request.md`.
+- The lock week for lock-invoice is empty on screen (user checked).
 Not done:
-- **5-user mixed dry run and the 1-user baseline x3** (the main PC never had enough free RAM). This is the next step.
-- 250 / 300-worker projects; a flow that times calculate / lock / invoice / reports on the big run (only one local sample exists, not a load result).
-- Copy-flow data (empty target week per worker) for 5+ users; `data/lockruns.local.json` still has only 1 project/period.
-- Thresholds in `config/thresholds.js` are still placeholders for most flows.
-- Open question for the client: was their 400+ paycheck run one project or many? (decides the R-steps).
-- Dev questions still open: load environment + monitoring, login limit setting on that environment, how to delete runs/invoices.
+- **Nothing from the new seed, `big-run` or `r-step` has run against a real app** (all checked on mocks only). This PC is the robot PC; the main PC was unreachable on 20 Dec.
+- 250 / 300-worker projects and the R pool (32 x 25) are not seeded (about 2 h). Run the canary plan first, then `seed_all.py --verify`.
+- Banking "Build file" seed and flow (see `BANKING-BUILD-FILE-PLAN.md`; needs main PC `/openapi.json`, bank setup, two logins).
+- 10-user run, soaks (8 h / 4 h), 15-user stress.
+- Decisions for the user: report ok-rate limit, B1/R1 calculate limit (10 min is only a proposal), `payroll-calc` "Queued never seen" pattern kept on purpose (its baseline was built on it).
+- After every payroll-calc run read `payroll_calc_ms` min in `summary.json`: under 1,000 ms = suspected false OK.
+- Dev answers still open: load environment + monitoring, login limit on that environment, how to delete runs/invoices.
+- Git: commits are local only (not pushed); `config/environments.js` is deliberately left uncommitted (this PC's address for `local03`). Check the GitHub repo is private before any push.
 
 Known app behaviour seen during checks (report as app findings, do not hide):
+- `maintenance.hot_cost_sweep` (every 15 min, 3-5 min) blocks the reports worker (`--pool=solo`), so reports sit Queued. Dev note drafted in `DEV-NOTE-hot-cost-sweep.md`.
 - The first calculation of a NEW run takes much longer than a re-calculate (91 s vs 9 s in one case). Calculate time varies a lot between passes.
 - Reports (margin, outstanding checks) stayed **Queued** for 2+ minutes while other users were active (11 Dec, 2 of 3 mixed runs).
 - The "saved" toast in timecard entry shows only a few seconds; the flow also accepts "day total turned non-zero".
