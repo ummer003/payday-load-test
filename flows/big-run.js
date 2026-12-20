@@ -48,7 +48,14 @@ async function calculate(page, item) {
       if (await busy(page)) { seenBusy = true; break; }
       await page.waitForTimeout(250);
     }
-    if (!seenBusy) console.warn(`big-run ${item.project}: no Queued/Calculating seen after click (button said "${label}")`);
+    if (!seenBusy) {
+      // Without Queued / Calculating we cannot tell that a calculation started (an already-Calculated run would look finished at once):
+      // not timed, counted as failed.
+      console.warn(`big-run ${item.project}: no Queued/Calculating seen within 15 s of the click (button said "${label}"): not timed, counted as failed`);
+      bigStepOk.add(false, tags);
+      check(false, { [`big run ${item.workers} workers calculated (${kind})`]: (v) => v });
+      return false;
+    }
     let lastReload = Date.now();
     while (Date.now() - start < CALC_LIMIT_MS) {
       if (!(await busy(page)) && (await visible(page, '//button[contains(normalize-space(.), "Lock Run")]')) && (await visible(page, 'text=Calculated'))) {
@@ -76,7 +83,7 @@ export async function bigRunFlow(page, env, item) {
   const url = `${env.baseUrl}${item.path}`;
   const w = item.workers;
   const opened = await timed(page, `big_run_${w}`, () => page.goto(url), 'text=Pay Period');
-  if (!opened) return false;
+  if (!opened) { bigStepOk.add(false, { step: 'calculate', workers: String(w) }); return false; } // no sample would let a rate threshold pass over nothing
   if (!(await calculate(page, item))) return false;
   return timed(page, `big_run_${w}_calculated`, () => page.reload(), 'text=Pay Period');
 }

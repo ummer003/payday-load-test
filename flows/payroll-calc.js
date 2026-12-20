@@ -23,7 +23,7 @@ async function busy(page) {
 export async function payrollCalcFlow(page, env, run) {
   const url = `${env.baseUrl}${run.path}`;
   const opened = await timed(page, 'payroll_run', () => page.goto(url), 'text=Pay Period');
-  if (!opened) return false;
+  if (!opened) { calcOk.add(false); return false; } // no sample would let the rate threshold pass over nothing
 
   const start = Date.now();
   let ok = false;

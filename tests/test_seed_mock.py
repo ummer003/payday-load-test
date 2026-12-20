@@ -25,7 +25,8 @@ S = {}
 def reset():
     S.clear()
     S.update(users={}, clients={}, projects={}, workers={}, engs={}, days={}, runs={}, ssn=set(), calc=0, wcount=0,
-             fail_after=None, fail_days_after=None, calls=[], bad=[], spec_extra=None, spec_drop=None)
+             fail_after=None, fail_days_after=None, calls=[], bad=[], spec_extra=None, spec_drop=None,
+             calc_result=None, users_paged=False)
 
 
 reset()
@@ -50,6 +51,8 @@ class H(BaseHTTPRequestHandler):
 
     def spec(self):
         comp, paths = {}, {}
+        comp["decoy"] = {"properties": {"decoy_field": {}}, "required": ["decoy_field"]}
+        paths["/api/v1/clients/{id}/projects"] = {"post": {"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/decoy"}}}}}}
         for mm, pp, sent, _ in sc.CONTRACT:
             if S["spec_drop"] == pp:
                 continue
@@ -73,7 +76,8 @@ class H(BaseHTTPRequestHandler):
             if (m, p) == ("POST", "/auth/login"):
                 return self.out({"result": {"access_token": "t"}})
             if (m, p) == ("GET", "/users"):
-                return self.out({"result": [{"id": k, "email": v["email"], "status": v["status"]} for k, v in S["users"].items()]})
+                items = [{"id": k, "email": v["email"], "status": v["status"]} for k, v in S["users"].items()]
+                return self.out({"result": {"items": items, "total": len(items)} if S["users_paged"] else items})
             if (m, p) == ("POST", "/users/bulk"):
                 made = []
                 for x in b["users"]:
@@ -148,7 +152,7 @@ class H(BaseHTTPRequestHandler):
                 r = S["runs"][mm.group(1)]
                 if mm.group(2) == "calculate" and m == "POST":
                     S["calc"] += 1
-                    r["status"] = "CALCULATED"
+                    r["status"] = S["calc_result"] or "CALCULATED"
                     return self.out({"result": {"status": "QUEUED"}})
                 if mm.group(2) == "status":
                     return self.out({"result": {"status": r["status"], "check_count": 3, "error_count": 0}})
@@ -237,6 +241,8 @@ def main():
     c, o = run("--preflight")
     ok("two big sizes sharing an SSN area: FAIL", c == 1 and "share SSN area" in o, o[-300:])
 
+    ok("the preflight takes /projects, not the nested /clients/{id}/projects listed before it", "decoy_field" not in o)
+
     print("== first seed, rerun, verify")
     world()
     c, o = run("--yes")
@@ -256,6 +262,25 @@ def main():
     ok("runs / bigprojects / lockruns files have the planned entries",
        len(data("runs.local.json")["runs"]) == 3 and [r["project"] for r in data("bigprojects.local.json")["runs"]] == ["LT-Big-0005", "LT-Big-0025", "LT-Big-0025-1", "LT-Big-0025-2"]
        and len(data("lockruns.local.json")["items"]) == 2)
+
+    print("== a paged user list and a failed calculation")
+    world()
+    S["users_paged"] = True
+    c, o = run("--yes")
+    c2, o2 = run("--yes")
+    ok("paged /users answer ({items, total}): seed and rerun work, counts as planned", c == 0 and c2 == 0 and counts() == EXP, o[-300:] + o2[-300:])
+    c, o = run("--verify")
+    ok("paged /users answer: verify exit 0", c == 0, o[-300:])
+    world()
+    S["calc_result"] = "FAILED"
+    c, o = run("--yes")
+    mf = json.load(open(W + "/seed/manifest.mock.json"))
+    ok("calculation ended FAILED: not recorded as calculated", c == 0 and not mf["big"][0].get("calculated"), o[-300:])
+    S["calc_result"] = None
+    before = S["calc"]
+    c, o = run("--yes")
+    mf = json.load(open(W + "/seed/manifest.mock.json"))
+    ok("rerun calculates again, now recorded", c == 0 and S["calc"] == before + 1 and mf["big"][0].get("calculated") is True, f"calc {before}->{S['calc']}")
 
     print("== a stopped run must resume to the exact counts")
     for title, flag in (("server error on worker 4 (per-user step, mid project)", {"fail_after": 3}),

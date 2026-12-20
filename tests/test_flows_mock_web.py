@@ -19,7 +19,8 @@ if not shutil.which("k6"):
     print("SKIPPED: k6 is not installed (winget install k6 --source winget)")
     sys.exit(0)
 
-state, q, lock = {}, Queue(), threading.Lock()
+state, q, lock = {"dead": "CALCULATED"}, Queue(), threading.Lock()
+login_delay = [0.0]  # seconds the mock login page takes (set per test)
 
 
 def worker():  # ONE calculation at a time
@@ -39,6 +40,8 @@ LOGIN = """<html><body><main><h1>Sign in</h1><form onsubmit="location='/projects
 
 def run_page(rid):
     st = state.get(rid, "DRAFT")
+    if rid == "dead":  # a run whose Re-Calculate click does nothing: no Queued / Calculating ever appears
+        return "<html><body><main><h1>Payroll Run</h1><p>Pay Period Dec 6 - Dec 12</p><span>Calculated</span><button>Re-Calculate</button><button>Lock Run</button></main></body></html>"
     body = {"DRAFT": '<button id="c">Calculate</button>', "QUEUED": "<span>Queued</span>", "CALCULATING": "<span>Calculating</span>",
             "CALCULATED": '<span>Calculated</span><button id="c">Re-Calculate</button><button>Lock Run</button>'}[st]
     return f"""<html><body><main><h1>Payroll Run</h1><p>Pay Period Dec 6 - Dec 12</p>{body}</main><script>
@@ -60,7 +63,10 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith("/login"):
+            time.sleep(login_delay[0])
             return self.send(LOGIN)
+        if "/runs/missing" in self.path:
+            return self.send("nope", 404)
         m = re.match(r"^/projects/[^/]+/payroll/runs/([^/?]+)", self.path)
         if m:
             return self.send(run_page(m.group(1)))
@@ -93,6 +99,8 @@ open(P + "/config/environments.js", "w").write(
 json.dump({"users": [{"email": f"u{i}@x.com", "password": "pw"} for i in range(3)]}, open(P + "/data/users-10.local.json", "w"))
 runs = [{"project": f"LT-Big-0025{'' if i == 0 else '-' + str(i)}", "workers": 25, "index": i, "start": "2026-12-06", "end": "2026-12-12",
          "pay_date": "2026-12-30", "path": f"/projects/p{i}/payroll/runs/r{i}"} for i in range(6)]
+runs.append({"project": "LT-Dead-0026", "workers": 26, "index": 0, "start": "2026-12-06", "end": "2026-12-12", "pay_date": "2026-12-30", "path": "/projects/pd/payroll/runs/dead"})
+runs.append({"project": "LT-Missing-0177", "workers": 177, "start": "2026-12-06", "end": "2026-12-12", "pay_date": "2026-12-30", "path": "/projects/px/payroll/runs/missing"})
 runs.append({"project": "LT-Big-0175", "workers": 175, "start": "2026-12-06", "end": "2026-12-12", "pay_date": "2026-12-30", "path": "/projects/pb/payroll/runs/rb"})
 json.dump({"target": "local03", "runs": runs}, open(P + "/data/bigprojects.local.json", "w"))
 FAILS, PASSES = [], 0
@@ -142,6 +150,23 @@ k1 = [p["tags"].get("kind") for p in points(o1, "big_step_ms")]
 k2 = [p["tags"].get("kind") for p in points(o2, "big_step_ms")]
 ok("pass 1 is tagged first, pass 2 re", r1.returncode == 0 and r2.returncode == 0 and k1 == ["first"] and k2 == ["re"], f"{k1} {k2} {t1[-200:]}")
 ok("big_step_ok recorded true", all(p["value"] == 1 for p in points(o1, "big_step_ok")) and points(o1, "big_step_ok") != [])
+
+print("== a run that cannot be confirmed or opened must count as FAILED, not vanish")
+r4, o4, t4 = k6("dead", "FLOW=r-step", "VUS=1", "R_WORKERS=26", "R_SYNC_S=15")
+okd = [p["value"] for p in points(o4, "r_calc_ok")]
+ok("r-step: click without Queued/Calculating: one failed r_calc_ok, nothing timed",
+   okd == [0] and points(o4, "r_calc_ms") == [] and "not timed, counted as failed" in t4, f"{okd} {t4[-300:]}")
+r5, o5, t5 = k6("missing", "FLOW=big-run", "BIG_WORKERS=177")
+okm = [p["value"] for p in points(o5, "big_step_ok")]
+ok("big-run: page does not open: a failed big_step_ok sample exists (no empty rate)", okm == [0], f"{okm} {t5[-300:]}")
+login_delay[0] = 9.0  # this user logs in about 9 s after the 1 s sync moment
+r6, o6, t6 = k6("late", "FLOW=r-step", "VUS=1", "R_RUNS=1", "R_SYNC_S=1")
+login_delay[0] = 0.0
+sy = [p["value"] for p in points(o6, "r_sync_ok")]
+s6 = subprocess.run([sys.executable, "-I", ROOT + "/rstep.py", o6], capture_output=True, text=True).stdout
+ok("r-step: a user logged in after the sync moment: r_sync_ok false, rstep.py warns", sy == [0] and "WARNING" in s6 and "NOT logged in" in s6, f"{sy} {s6[:200]}")
+fire, batch = points(out, "r_fire_ms"), points(out, "r_batch_ms")
+ok("r-step: fire time (first to last click) is shorter than the batch time", all(f["value"] < b["value"] for f in fire for b in batch) and fire != [])
 
 print("== data without a project of the wanted size must stop the run")
 r3, o3, t3 = k6("nosize", "FLOW=r-step", "VUS=1", "R_WORKERS=99")

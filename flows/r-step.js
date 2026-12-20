@@ -19,6 +19,7 @@ export const rCalc = new Trend('r_calc_ms', true);
 export const rCalcOk = new Rate('r_calc_ok');
 export const rFire = new Trend('r_fire_ms', true);
 export const rBatch = new Trend('r_batch_ms', true);
+export const rSyncOk = new Rate('r_sync_ok'); // false = this user was not logged in at the sync time: its clicks are NOT aligned with the others
 
 const T0 = Date.now(); // every virtual user runs this at about the same moment (start of the test)
 const SYNC_MS = (parseInt(__ENV.R_SYNC_S || '60', 10) || 60) * 1000;
@@ -36,11 +37,20 @@ async function busy(page) {
 export async function rStepFlow(page, env, mine, total) {
   if (mine.length === 0) { console.warn('r-step: this user has no run (more users than runs)'); return true; }
   const wait = T0 + SYNC_MS - Date.now();
-  if (wait > 0) await page.waitForTimeout(wait);
-  else console.warn(`r-step: logged in ${Math.round(-wait / 1000)} s after the sync time (-RSync ${SYNC_MS / 1000}): this user starts late, raise -RSync`);
+  if (wait > 0) {
+    await page.waitForTimeout(wait);
+    rSyncOk.add(true);
+  } else {
+    const late = Math.round(-wait / 1000);
+    const onTime = late <= 5; // a few seconds are normal
+    rSyncOk.add(onTime);
+    if (!onTime) console.warn(`r-step: logged in ${late} s after the sync time (-RSync ${SYNC_MS / 1000}): this user's clicks are NOT aligned with the others, raise -RSync (the step time of this run is not "all at once")`);
+  }
 
   // ---- FIRE
   const first = Date.now();
+  let firstClick = 0;
+  let lastClick = 0;
   const pending = [];
   let allOk = true;
   for (const item of mine) {
@@ -56,18 +66,22 @@ export async function rStepFlow(page, env, mine, total) {
       kind = /re-?\s*calculat/i.test(label) ? 're' : 'first';
       t = Date.now();
       await btn.click();
-      clicked = true;
+      if (!firstClick) firstClick = t;
+      lastClick = Date.now();
       const seenUntil = Date.now() + 15000;
       let seen = false;
       while (Date.now() < seenUntil) { if (await busy(page)) { seen = true; break; } await page.waitForTimeout(250); }
-      if (!seen) console.warn(`r-step ${item.project}: no Queued/Calculating seen after the click (button said "${label}")`);
+      // Without Queued / Calculating we cannot tell that a calculation started: an already-Calculated run would look finished at once.
+      // So the run is NOT timed and counts as failed (not confirmed).
+      if (seen) clicked = true;
+      else console.warn(`r-step ${item.project}: no Queued/Calculating seen within 15 s of the click (button said "${label}"): not timed, counted as failed`);
     } catch (e) {
       console.warn(`r-step ${item.project}: ${e}`);
     }
     if (clicked) pending.push({ item, t, kind });
     else { rCalcOk.add(false, tags); allOk = false; }
   }
-  rFire.add(Date.now() - first, { runs: String(total) });
+  if (firstClick) rFire.add(lastClick - firstClick, { runs: String(total) }); // first click to last click
 
   // ---- COLLECT
   while (pending.length > 0 && Date.now() - first < LIMIT_MS) {
@@ -93,7 +107,7 @@ export async function rStepFlow(page, env, mine, total) {
     rCalcOk.add(false, { runs: String(total) });
     allOk = false;
   }
-  rBatch.add(Date.now() - first, { runs: String(total) });
+  if (firstClick) rBatch.add(Date.now() - firstClick, { runs: String(total) }); // first click to the last run done (not from opening the first page)
   check(allOk, { 'all runs of this user calculated': (v) => v });
   return allOk;
 }

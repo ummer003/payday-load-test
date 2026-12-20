@@ -103,8 +103,12 @@ def main():
             time.sleep(5)
         print(f"calculate: {st['status']} in {time.time() - t1:.0f} s, checks {st['check_count']}, errors {st['error_count']}")
         if st["status"] not in ("QUEUED", "CALCULATING", "RE_CALCULATING"):
-            rec["calculated"] = True
-            save()
+            # only a clean finish counts: a FAILED / ERROR status or calculation errors must not stop a rerun from calculating again
+            if st.get("error_count") or any(w in str(st["status"]).upper() for w in ("FAIL", "ERROR")):
+                print(f"calculate did NOT end cleanly (status {st['status']}, errors {st.get('error_count')}): not recorded as calculated, a rerun calculates again")
+            else:
+                rec["calculated"] = True
+                save()
 
     path = os.path.join(s.ROOT, "data", "bigprojects.local.json")
     data = json.load(open(path)) if os.path.exists(path) else {"target": a.env, "runs": []}

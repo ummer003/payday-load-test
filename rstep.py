@@ -25,6 +25,7 @@ def ts(s):
 
 
 calc, ok, fire, batch = defaultdict(lambda: defaultdict(list)), defaultdict(list), defaultdict(list), defaultdict(list)
+sync = []
 with (gzip.open if path.endswith(".gz") else open)(path, "rt", encoding="utf-8") as f:
     for raw in f:
         try:
@@ -40,6 +41,8 @@ with (gzip.open if path.endswith(".gz") else open)(path, "rt", encoding="utf-8")
             calc[n][tg.get("kind", "?")].append(d["value"] / 1000)
         elif m == "r_calc_ok":
             ok[n].append(d["value"])
+        elif m == "r_sync_ok":
+            sync.append(d["value"])
         elif m == "r_fire_ms":
             fire[n].append(d["value"] / 1000)
         elif m == "r_batch_ms":
@@ -66,6 +69,8 @@ for n in sorted(set(calc) | set(ok) | set(batch), key=lambda x: int(x or 0)):
         out.append(f"  users: {len(batch[n])}; per-user time first click to last run done: {', '.join(f'{b[2]:.0f} s' for b in sorted(batch[n], key=lambda b: b[2]))}")
         out.append(f"  WHOLE STEP, first click to last run done: {end - start:.0f} s ({(end - start) / 60:.1f} min)")
     out.append("")
+if sync and not all(sync):
+    out.insert(0, f"WARNING: {sum(1 for v in sync if not v)} of {len(sync)} users were NOT logged in at the sync time: their clicks are not aligned, the step time is not 'all at once'. Raise -RSync and run again.\n")
 text = "\n".join(out) or "no r-step samples found"
 print(text)
 open(os.path.join(folder, "rstep.txt"), "w", encoding="utf-8").write(text + "\n")

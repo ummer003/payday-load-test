@@ -81,12 +81,21 @@ def load_openapi(base):
 
 
 def find_op(spec, method, path):
+    """The operation for `method path`. The description may carry a base prefix (/api/v1), so a path ENDING with the wanted address
+    counts, but a nested route does not: /clients/{}/projects is not /projects. Among the candidates the one with the shortest
+    prefix wins (/api/v1/projects before /api/v1/admin/projects)."""
     want = norm(path)
+    best = None
     for p, ops in spec["paths"].items():
         n = norm(p)
-        if (n == want or n.endswith(want)) and method.lower() in ops:
-            return ops[method.lower()]
-    return None
+        if method.lower() not in ops or not n.endswith(want):
+            continue
+        prefix = n[: len(n) - len(want)]
+        if "{}" in prefix:
+            continue
+        if best is None or len(prefix) < best[0]:
+            best = (len(prefix), ops[method.lower()])
+    return best[1] if best else None
 
 
 def resolve(spec, sch, depth=0):
@@ -147,7 +156,7 @@ def monday_ok(txt):
 
 
 def get_users(api):
-    return api.call("GET", "/users", params={"search": "qa-loadtest"}) or []
+    return s.list_users(api)
 
 
 def data_file(name):

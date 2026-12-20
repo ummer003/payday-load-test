@@ -104,6 +104,14 @@ export async function deleteCopiedDays(page) {
   return deleted;
 }
 
+// A pass that could not even try the copy is a FAILED pass. (k6 judges a rate threshold over zero samples as passed, so a flow that
+// returned early without a sample showed green although nothing was tested: found in the code review of 20 Dec 2026.)
+function notTried() {
+  copyOk.add(false);
+  check(false, { 'previous week copied': (v) => v });
+  return false;
+}
+
 export async function timecardCopyFlow(page, env, item) {
   const url = `${env.baseUrl}${item.path}`;
   // the Copy dialog (7 day rows) is taller than the default 1280x720 window, its Copy button was off screen and could not be clicked
@@ -118,11 +126,11 @@ export async function timecardCopyFlow(page, env, item) {
     if (__ENV.OUT_DIR) {
       try { await page.screenshot({ path: `${__ENV.OUT_DIR}/timecard-page-failed-${Date.now()}.png`, fullPage: true }); } catch (e) { /* ignore */ }
     }
-    return false;
+    return notTried();
   }
   await page.waitForTimeout(3000); // the grid redraws once after opening (automation: wait_grid_still)
 
-  if (!(await goToWeek(page, item.week_start))) { console.warn(`timecard ${item.worker}: could not reach week ${item.week_start}`); return false; }
+  if (!(await goToWeek(page, item.week_start))) { console.warn(`timecard ${item.worker}: could not reach week ${item.week_start}`); return notTried(); }
   await waitVisible(page, COPY_BTN, 10000); // the button shows a moment after the week has loaded
   if ((await count(page, COPY_BTN)) === 0 && __ENV.CLEANUP_FIRST) {
     // a stopped earlier pass left copied days in this (load-test only) week: clear them, then stop
@@ -137,7 +145,7 @@ export async function timecardCopyFlow(page, env, item) {
     if (__ENV.OUT_DIR) {
       try { await page.screenshot({ path: `${__ENV.OUT_DIR}/timecard-no-copy-button-${Date.now()}.png`, fullPage: true }); } catch (e) { /* ignore */ }
     }
-    return false;
+    return notTried();
   }
 
   // the cleanup below deletes EVERY day of the week, so the target week must be empty before we copy (the Copy button is shown
@@ -145,7 +153,7 @@ export async function timecardCopyFlow(page, env, item) {
   const before = await filledDays(page);
   if (before > 0) {
     console.warn(`timecard copy ${item.worker} ${item.week_start}: week already has ${before} filled day(s) - not copying, nothing deleted`);
-    return false;
+    return notTried();
   }
 
   const start = Date.now();

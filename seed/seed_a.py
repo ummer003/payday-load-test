@@ -75,6 +75,12 @@ class Api:
         return r.json().get("result")
 
 
+def list_users(api):
+    """the load users (search "qa-loadtest"); a paged answer {items, ...} gives its first page"""
+    r = api.call("GET", "/users", params={"search": "qa-loadtest"}) or []
+    return r["items"] if isinstance(r, dict) and "items" in r else r
+
+
 def manifest_path(env):
     return os.path.join(HERE, f"manifest.{env}.json")
 
@@ -157,7 +163,7 @@ def main():
     t0 = time.time()
 
     # ---- users
-    have = {u["email"].lower(): u for u in api.call("GET", "/users", params={"search": "qa-loadtest"})}
+    have = {u["email"].lower(): u for u in list_users(api)}
     wanted = [(f"qa-loadtest-{i}@yopmail.com", "PAYMASTER", f"Loadtest{i}") for i in range(a.first, a.first + a.users)]
     if a.approver:
         wanted.append(("qa-loadtest-approver@yopmail.com", "PAYMASTER_ADMIN", "LoadtestApprover"))
@@ -178,7 +184,7 @@ def main():
 
     # manifest users = the live load users this seed owns (not the three made by hand: qa-loadtest-1..3), rebuilt from the system
     if not a.dry_run:
-        live = api.call("GET", "/users", params={"search": "qa-loadtest"})
+        live = list_users(api)
         mine = {w[0] for w in wanted} - {f"qa-loadtest-{i}@yopmail.com" for i in (1, 2, 3)}
         m["users"] = [{"id": u["id"], "email": u["email"].lower()} for u in live if u["email"].lower() in mine]
         save_manifest(m)

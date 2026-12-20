@@ -16,7 +16,7 @@ TIME = {  # metric -> tag that names the part (None = one number for the whole m
 RATE = {"page_ok": "page", "search_ok": "page", "report_ok": "report", "banking_tab_ok": "tab", "timecard_copy_ok": None,
         "timecard_cleanup_ok": None, "timecard_entry_ok": "day", "timecard_entry_cleanup_ok": None, "payroll_calc_ok": None,
         "lockinv_step_ok": "step", "lockinv_cycle_ok": None, "big_step_ok": ("step", "kind", "workers"),
-        "biglock_step_ok": "step", "biglock_cycle_ok": None, "r_calc_ok": "runs"}
+        "biglock_step_ok": "step", "biglock_cycle_ok": None, "r_calc_ok": "runs", "r_sync_ok": None}
 times, rates, passes = defaultdict(list), defaultdict(list), defaultdict(int)
 
 
