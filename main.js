@@ -18,10 +18,11 @@ import { bankingFlow } from './flows/banking.js';
 import { lockInvoiceFlow } from './flows/lock-invoice.js';
 import { timecardEntryFlow } from './flows/timecard-entry.js';
 import { bigRunFlow } from './flows/big-run.js';
+import { rStepFlow } from './flows/r-step.js';
 
 const ENV = getEnv();
 const FLOW = __ENV.FLOW || 'read-only';
-const FLOWS = ['read-only', 'admin-browse', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'timecard-entry', 'big-run', 'login-only'];
+const FLOWS = ['read-only', 'admin-browse', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'timecard-entry', 'big-run', 'r-step', 'login-only'];
 const MIXED = FLOW === 'mixed'; // every flow at once, users split by config/mix.js
 if (!MIXED && !FLOWS.includes(FLOW)) throw new Error(`Unknown FLOW "${FLOW}". Use one of: ${FLOWS.join(', ')}, mixed`);
 const PLAN = MIXED ? planFor(__ENV.PROFILE, parseInt(__ENV.VUS || '', 10) || 0) : null;
@@ -80,6 +81,19 @@ const BIGRUNS = new SharedArray('bigruns', () => {
   return runs;
 });
 
+// R-steps: the runs of the many-project pool (seed/plan.bigsteps.example.json: projects of R_WORKERS = 25 workers, LT-Big-0025, -1, -2 ...),
+// the first R_RUNS of them (18 = R1, 24 = R2, 32 = R3). The users of the flow share them (user k takes runs k, k+users, ...).
+const RRUNS = new SharedArray('rruns', () => {
+  if (!uses('r-step')) return [];
+  const d = JSON.parse(open('./data/bigprojects.local.json'));
+  if (d.target !== ENV.key) throw new Error(`data/bigprojects.local.json is for "${d.target}", not "${ENV.key}"`);
+  const want = parseInt(__ENV.R_WORKERS || '25', 10) || 25;
+  const runs = d.runs.filter((r) => r.workers === want).sort((a, b) => (a.index || 0) - (b.index || 0));
+  const n = parseInt(__ENV.R_RUNS || '', 10) || runs.length;
+  if (runs.length === 0 || runs.length < n) throw new Error(`r-step: ${n || 'some'} runs wanted but data/bigprojects.local.json has ${runs.length} projects with ${want} workers (seed/plan.bigsteps.example.json)`);
+  return runs.slice(0, n);
+});
+
 export const options = {
   scenarios: buildScenarios(__ENV.PROFILE, PLAN),
   thresholds: THRESHOLDS,
@@ -106,6 +120,11 @@ async function onePass(page, flow, local, vu) {
   } else if (flow === 'big-run') {
     if (local >= BIGRUNS.length) console.warn(`${flow} user ${local + 1}: only ${BIGRUNS.length} big projects, sharing project ${(local % BIGRUNS.length) + 1} (two users on one run will clash)`);
     await bigRunFlow(page, ENV, BIGRUNS[local % BIGRUNS.length]);
+  } else if (flow === 'r-step') {
+    const users = Math.max(1, parseInt(__ENV.VUS || '1', 10) || 1);
+    const mine = [];
+    for (let i = local; i < RRUNS.length; i += users) mine.push(RRUNS[i]);
+    await rStepFlow(page, ENV, mine, RRUNS.length);
   } else if (flow === 'read-only') {
     // each user opens the project of the run with its own number (data/runs.local.json = one LT-Proj per user)
     if (vu >= RUNS.length) console.warn(`${flow} user ${vu + 1}: only ${RUNS.length} projects, sharing project ${(vu % RUNS.length) + 1}`);
