@@ -10,11 +10,23 @@ list_file, target = sys.argv[1], sys.argv[2]
 TIME = {  # metric -> tag that names the part (None = one number for the whole metric)
     "page_load_ms": "page", "search_ms": "page", "report_ms": "report", "banking_tab_ms": "tab",
     "timecard_copy_ms": None, "timecard_entry_ms": "day", "payroll_calc_ms": None, "lockinv_step_ms": "step",
+    "big_step_ms": ("step", "kind", "workers"), "biglock_step_ms": "step",
+    "r_calc_ms": ("runs", "kind"), "r_fire_ms": "runs", "r_batch_ms": "runs",
 }
 RATE = {"page_ok": "page", "search_ok": "page", "report_ok": "report", "banking_tab_ok": "tab", "timecard_copy_ok": None,
         "timecard_cleanup_ok": None, "timecard_entry_ok": "day", "timecard_entry_cleanup_ok": None, "payroll_calc_ok": None,
-        "lockinv_step_ok": "step", "lockinv_cycle_ok": None}
+        "lockinv_step_ok": "step", "lockinv_cycle_ok": None, "big_step_ok": ("step", "kind", "workers"),
+        "biglock_step_ok": "step", "biglock_cycle_ok": None, "r_calc_ok": "runs"}
 times, rates, passes = defaultdict(list), defaultdict(list), defaultdict(int)
+
+
+def tagval(tags, spec):
+    """spec = one tag name, or a tuple of tag names (joined with /), or None (one number for the whole metric)"""
+    if not spec:
+        return None
+    if isinstance(spec, (tuple, list)):
+        return "/".join(str(tags.get(x, "")) for x in spec)
+    return tags.get(spec)
 
 for line in open(list_file, encoding="utf-8"):
     if "|" not in line:
@@ -41,10 +53,10 @@ for line in open(list_file, encoding="utf-8"):
                 # it must not set the "slowest 1-user time" that the limits are built from
                 if m == "report_ms" and d["value"] >= 119000:
                     continue
-                times[(m, tags.get(tag) if tag else None)].append(d["value"])
+                times[(m, tagval(tags, tag))].append(d["value"])
             elif m in RATE:
                 tag = RATE[m]
-                rates[(m, tags.get(tag) if tag else None)].append(d["value"])
+                rates[(m, tagval(tags, tag))].append(d["value"])
 
 out = {"target": target, "passes": dict(passes), "times": {}, "rates": {}}
 for (m, tag), vals in sorted(times.items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):

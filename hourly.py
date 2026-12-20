@@ -12,12 +12,24 @@ from datetime import datetime
 TIME = {  # metric -> tag that names the part (None = one number for the whole metric)
     "page_load_ms": "page", "search_ms": "page", "report_ms": "report", "banking_tab_ms": "tab",
     "timecard_copy_ms": None, "timecard_entry_ms": "day", "payroll_calc_ms": None, "lockinv_step_ms": "step",
+    "big_step_ms": ("step", "kind", "workers"), "biglock_step_ms": "step",
+    "r_calc_ms": ("runs", "kind"), "r_fire_ms": "runs", "r_batch_ms": "runs",
 }
 RATE = {"page_ok": "page", "search_ok": "page", "report_ok": "report", "banking_tab_ok": "tab", "timecard_copy_ok": None,
         "timecard_cleanup_ok": None, "timecard_entry_ok": "day", "timecard_entry_cleanup_ok": None, "payroll_calc_ok": None,
-        "lockinv_step_ok": "step", "lockinv_cycle_ok": None}
+        "lockinv_step_ok": "step", "lockinv_cycle_ok": None, "big_step_ok": ("step", "kind", "workers"),
+        "biglock_step_ok": "step", "biglock_cycle_ok": None, "r_calc_ok": "runs"}
 LIMIT = 0.20   # last bucket may be at most 20 % slower than the first (plan section 7)
 MIN_N = 10     # fewer samples in a bucket = not judged
+
+
+def tagval(tags, spec):
+    """spec = one tag name, or a tuple of tag names (joined with /), or None (one number for the whole metric)"""
+    if not spec:
+        return None
+    if isinstance(spec, (tuple, list)):
+        return "/".join(str(tags.get(x, "")) for x in spec)
+    return tags.get(spec)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("folder")
@@ -63,7 +75,7 @@ with opener(path, "rt", encoding="utf-8") as f:
         # a report that hit the 120 s wait limit is a failure (report_ok shows it), not a speed
         if m == "report_ms" and d["value"] >= 119000:
             continue
-        rows.append((ts(d["time"]), m, tags.get(tagname) if tagname else None, d["value"]))
+        rows.append((ts(d["time"]), m, tagval(tags, tagname), d["value"]))
 
 if not rows:
     sys.exit("no measured samples found in " + path)
