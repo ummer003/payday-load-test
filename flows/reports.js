@@ -95,11 +95,29 @@ async function runOne(page, name, kind, key) {
   reportOk.add(ok && datesOk, { report: key });
   check(ok && datesOk, { [`report "${name}" ready`]: (v) => v });
 
-  // close the dialog (Close after a finished run, Cancel otherwise)
-  const closeBtn = `${DIALOG}//button[normalize-space(.)="Close" or normalize-space(.)="Cancel"]`;
-  if (await count(page, closeBtn)) await page.locator(closeBtn).last().click();
+  // close the dialog: "Close" after a finished run, "Cancel" otherwise, and "Close (runs in background)" while the report is
+  // still Queued/Running (seen in the 19 Dec soak: the old exact-text match missed it, the dialog stayed open, the next click
+  // was blocked and the whole user session ended). The report itself is already counted above (ready or not).
+  const closeBtn = `${DIALOG}//button[starts-with(normalize-space(.), "Close") or normalize-space(.)="Cancel"]`;
+  try {
+    if (await count(page, closeBtn)) await page.locator(closeBtn).last().click({ timeout: 5000 });
+  } catch (e) { /* handled by ensureClosed below */ }
   await page.waitForTimeout(800);
   return ok;
+}
+
+// make sure no dialog is left over before the next report: try Escape, then reload the Reports page.
+async function ensureClosed(page, env) {
+  if (!(await count(page, DIALOG))) return;
+  try { await page.keyboard.press('Escape'); } catch (e) { /* ignore */ }
+  await page.waitForTimeout(800);
+  if (!(await count(page, DIALOG))) return;
+  console.warn('reports: a dialog was still open after Close; reloading the Reports page');
+  try {
+    await page.goto(`${env.baseUrl}/reports`);
+    await waitVisible(page, 'text=Reports Catalogue', 30000);
+    await page.waitForTimeout(2000);
+  } catch (e) { console.warn(`reports: reload failed: ${e}`); }
 }
 
 export async function reportsFlow(page, env) {
@@ -107,7 +125,15 @@ export async function reportsFlow(page, env) {
   if (!opened) return false;
   await page.waitForTimeout(2000);
   for (const [name, kind, key] of REPORTS) {
-    await runOne(page, name, kind, key);
+    // a report that cannot be run (not found, click blocked) counts as FAILED (report_ok) but never ends the user's session
+    try {
+      await runOne(page, name, kind, key);
+    } catch (e) {
+      console.warn(`report "${name}": ${e}`);
+      reportOk.add(false, { report: key });
+      check(false, { [`report "${name}" ready`]: (v) => v });
+    }
+    await ensureClosed(page, env);
     await think(page);
   }
   return true;

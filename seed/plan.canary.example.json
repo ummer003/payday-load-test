@@ -1,0 +1,15 @@
+{
+  "_note": "CANARY: the smallest plan that still touches every step, for the FIRST real seed on a new environment. Copy to seed/plan.<env>.json, set env to the name in seed/envs.local.json, set the dates, then: --preflight, --yes, --verify, then 1-user flows (-Profile check). Creates: 1 load user + approver, 1 client, 1 project, 2 workers, 1 run, one 5-worker big project (calculated once), 5 lock-week timecard days. Only then run the full plan.",
+  "env": "loadenv",
+  "period": { "start": "2026-12-06", "end": "2026-12-12", "pay_date": "2026-12-30", "hire": "2026-11-01" },
+  "entry_week": "2027-01-03",
+  "users": { "count": 1, "first": 4 },
+  "employer": "PayDay",
+  "clients": 1,
+  "projects": 1,
+  "per_user": { "projects": 1, "workers": 2 },
+  "big": [
+    { "workers": 5, "projects": 1, "calculate": true }
+  ],
+  "lock": { "projects": 1, "workers": 1, "start": "2026-12-20", "end": "2026-12-26", "pay_date": "2027-01-06" }
+}

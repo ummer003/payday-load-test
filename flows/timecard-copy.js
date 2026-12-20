@@ -27,16 +27,32 @@ async function weekLabel(page) {
 }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// the page opens on the current week; click Next Week until the label starts with the target day ("27 Dec")
+// the page opens on the current week; click Next Week / Previous Week until the label starts with the target day ("27 Dec").
+// Direction: the label ends with the last day and the year ("06 Dec - 12 Dec 2026"); the week starts 6 days earlier.
+function labelStartMs(label) {
+  const m = /(\d{1,2})\s+([A-Za-z]{3})\w*\s+(\d{4})\s*$/.exec(label);
+  const mi = m ? MONTHS.indexOf(m[2][0].toUpperCase() + m[2].slice(1, 3).toLowerCase()) : -1;
+  if (!m || mi < 0) return null;
+  return Date.UTC(Number(m[3]), mi, Number(m[1])) - 6 * 86400000;
+}
+
 export async function goToWeek(page, weekStart) {
   const d = new Date(weekStart + 'T00:00:00Z');
   const want = `${String(d.getUTCDate()).padStart(2, '0')} ${MONTHS[d.getUTCMonth()]}`;
   const wantShort = want.replace(/^0/, '');
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 20; i++) {
     const label = await weekLabel(page);
     if (label.startsWith(want) || label.startsWith(wantShort + ' ')) return true;
+    const cur = labelStartMs(label);
+    const back = cur !== null && cur > d.getTime(); // the page is AHEAD of the target week: step back
+    const btn = page.locator(back ? '[title="Previous Week"]' : '[title="Next Week"]').first();
+    if ((await btn.count()) === 0) {
+      const titles = await page.evaluate(() => Array.from(document.querySelectorAll('button[title]')).map((b) => b.title).slice(0, 15));
+      console.warn(`goToWeek: no "${back ? 'Previous' : 'Next'} Week" button (label "${label}"); button titles on the page: ${JSON.stringify(titles)}`);
+      return false;
+    }
     const before = label;
-    await page.locator('[title="Next Week"]').first().click();
+    await btn.click();
     for (let t = 0; t < 40; t++) { // wait until the label changed and the grid is back
       await page.waitForTimeout(250);
       if ((await weekLabel(page)) !== before) break;
@@ -64,6 +80,11 @@ async function findAction(page, rowXp, tip) {
   return null;
 }
 
+// number of days with times filled in on the open week (same count timecard-entry uses before it enters anything)
+export async function filledDays(page) {
+  return page.evaluate(() => Array.from(document.querySelectorAll('table tbody input[placeholder="HH:MM AM/PM"]')).filter((i) => i.value && i.value.trim() !== '').length);
+}
+
 export async function deleteCopiedDays(page) {
   let deleted = 0;
   for (const day of DAYS) {
@@ -85,6 +106,9 @@ export async function deleteCopiedDays(page) {
 
 export async function timecardCopyFlow(page, env, item) {
   const url = `${env.baseUrl}${item.path}`;
+  // the Copy dialog (7 day rows) is taller than the default 1280x720 window, its Copy button was off screen and could not be clicked
+  // (19 Dec 2026). A taller window like a real screen; only this flow, other flows keep the default.
+  await page.setViewportSize({ width: 1440, height: 1000 });
   // the worker page opens on the Overview tab; the weekly timecard is under "All Timecards"
   const opened = await timed(page, 'timecard_page', async () => {
     await page.goto(url);
@@ -116,6 +140,14 @@ export async function timecardCopyFlow(page, env, item) {
     return false;
   }
 
+  // the cleanup below deletes EVERY day of the week, so the target week must be empty before we copy (the Copy button is shown
+  // either way; 19 Dec 2026 an earlier version cleaned a week that held seeded days and deleted them)
+  const before = await filledDays(page);
+  if (before > 0) {
+    console.warn(`timecard copy ${item.worker} ${item.week_start}: week already has ${before} filled day(s) - not copying, nothing deleted`);
+    return false;
+  }
+
   const start = Date.now();
   let ok = false;
   try {
@@ -130,6 +162,11 @@ export async function timecardCopyFlow(page, env, item) {
     }
   } catch (e) {
     console.warn(`timecard copy ${item.worker} ${item.week_start}: ${e}`);
+    try {
+      const dis = await page.locator(COPY_BTN).first().isDisabled();
+      console.warn(`timecard copy ${item.worker} ${item.week_start}: Copy Previous button disabled = ${dis}; week label "${await weekLabel(page)}"`);
+      if (__ENV.OUT_DIR) await page.screenshot({ path: `${__ENV.OUT_DIR}/timecard-copy-failed-${Date.now()}.png`, fullPage: true });
+    } catch (e2) { /* diagnostics only */ }
   }
   copyTime.add(Date.now() - start, { worker: item.worker });
   copyOk.add(ok);
@@ -148,7 +185,7 @@ export async function timecardCopyFlow(page, env, item) {
   await waitVisible(page, 'text=Total Working Hours', 30000);
   await page.waitForTimeout(2000);
   await goToWeek(page, item.week_start);
-  const clean = (await count(page, COPY_BTN)) > 0;
+  const clean = (await filledDays(page)) === 0;
   cleanOk.add(clean);
   check(clean, { 'week empty again after cleanup': (v) => v });
   if (!clean) console.warn(`timecard ${item.worker} ${item.week_start}: week NOT empty after cleanup (deleted ${deleted} days) - delete the rest by hand`);

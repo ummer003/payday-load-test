@@ -8,10 +8,13 @@ param(
   [string]$Target = 'local03',
   [int]$Vus = 0,
   [string]$Duration = '',
-  [ValidateSet('read-only', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'timecard-entry', 'login-only', 'mixed')][string]$Flow = 'read-only',
+  [ValidateSet('read-only', 'admin-browse', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'timecard-entry', 'big-run', 'login-only', 'mixed')][string]$Flow = 'read-only',
   [string]$UsersFile = 'users.local.json',
+  [int]$BigWorkers = 0,    # flow big-run: only the big project with this many workers (e.g. 175); 0 = all in data\bigprojects.local.json
+  [switch]$BigLock,        # flow big-run: lock + invoice + void the big run instead of only calculating (leaves a Voided run + draft invoice per pass: ask first)
   [switch]$NoThresholds,   # do not judge pass/fail (used while measuring the baseline)
-  [switch]$Samples   # also save every measured sample (samples.json) - needed by baseline.ps1; big for long runs
+  [switch]$Samples,  # also save every measured sample (samples.json) - needed by baseline.ps1; big for long runs
+  [switch]$Series    # save every sample gzip-compressed (series.json.gz) - for long runs; read with: python hourly.py <result folder>
 )
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not (Test-Path (Join-Path $here "data\$UsersFile"))) {
@@ -32,8 +35,11 @@ $env:K6_BROWSER_HEADLESS = 'true'
 $k6Args = @('run', '-e', "PROFILE=$Profile", '-e', "TARGET=$Target", '-e', "FLOW=$Flow", '-e', "USERS_FILE=$UsersFile", '-e', "OUT_DIR=$($out -replace '\\','/')", '--summary-export', (Join-Path $out 'summary.json'))
 if ($NoThresholds) { $k6Args += '--no-thresholds' }
 if ($Samples) { $k6Args += @('--out', "json=$(Join-Path $out 'samples.json')") }
+if ($Series) { $k6Args += @('--out', "json=$(Join-Path $out 'series.json.gz')") }
 if ($Vus -gt 0) { $k6Args += @('-e', "VUS=$Vus") }
 if ($Duration) { $k6Args += @('-e', "DURATION=$Duration") }
+if ($BigWorkers -gt 0) { $k6Args += @('-e', "BIG_WORKERS=$BigWorkers") }
+if ($BigLock) { $k6Args += @('-e', 'BIG_LOCK=1') }
 
 Push-Location $here
 try { & $k6 @k6Args main.js; $code = $LASTEXITCODE } finally { Pop-Location }

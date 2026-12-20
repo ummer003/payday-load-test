@@ -18,13 +18,38 @@ import requests
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 APIS = {"local03": "http://localhost:8000/api/v1"}  # TEST / load env only after dev approves (see config/environments.js)
+# More environments: seed/envs.local.json = {"envs": {"<name>": {"api": "http://host:8000/api/v1"}}} (merged in; never commit).
+_ENVS_FILE = os.path.join(HERE, "envs.local.json")
+if os.path.exists(_ENVS_FILE):
+    for _name, _cfg in json.load(open(_ENVS_FILE, encoding="utf-8")).get("envs", {}).items():
+        APIS[_name] = _cfg["api"]
 TAG = "LT-"
+
+
+def template_path(env):
+    """Engagement template (ids of state/county/city/zip/filing status). These ids belong to ONE database: local03 keeps the
+    original file, every other env needs its own, made by seed/capture_template.py."""
+    own = os.path.join(HERE, f"_template_engagement.{env}.json")
+    if os.path.exists(own):
+        return own
+    if env == "local03":
+        return os.path.join(HERE, "_template_engagement.json")
+    sys.exit(f"No engagement template for env {env!r}: run seed/capture_template.py --env {env} --engagement-id <id of one hand-built engagement>")
+
+
+def period_from_env():
+    """Dates come from the environment (set by seed_all.py from the plan); the old fixed dates stay the default."""
+    from datetime import date
+    g = lambda k, d: date.fromisoformat(os.environ.get(k, d))
+    return (g("LT_PERIOD_START", "2026-12-06"), g("LT_PERIOD_END", "2026-12-12"), g("LT_PAY_DATE", "2026-12-30"),
+            os.environ.get("LT_HIRE", "2026-11-01"))
 
 
 def load_logins():
     users = json.load(open(os.path.join(ROOT, "data", "users.local.json"), encoding="utf-8"))["users"]
     admin = users[0]
-    load_pw = next(u["password"] for u in users if u["email"].startswith("qa-loadtest-1@"))
+    # another environment has another load password: LT_LOAD_PASSWORD (environment variable, never a file) overrides
+    load_pw = os.environ.get("LT_LOAD_PASSWORD") or next(u["password"] for u in users if u["email"].startswith("qa-loadtest-1@"))
     return admin, load_pw
 
 
@@ -70,7 +95,7 @@ def main():
     ap.add_argument("--users", type=int, default=10, help="number of load users, qa-loadtest-<first>.. (existing ones are kept)")
     ap.add_argument("--first", type=int, default=4, help="number of the first load user. 1-3 were made by hand (password not known to the seed)")
     ap.add_argument("--approver", action="store_true", default=True, help="also qa-loadtest-approver (PAYMASTER_ADMIN)")
-    ap.add_argument("--projects", type=int, default=0, help="tagged projects to create (LT-Proj-0001 ...)")
+    ap.add_argument("--projects", type=int, default=0, help="tagged projects wanted IN TOTAL (LT-Proj-0001 ...); only the missing ones are created")
     ap.add_argument("--clients", type=int, default=1, help="clients the projects are spread over")
     ap.add_argument("--employer", default="PayDay", help="legal name start of the employer of record the clients get")
     ap.add_argument("--dry-run", action="store_true")
@@ -130,7 +155,10 @@ def main():
                 m["clients"].append(clients[-1])
                 save_manifest(m)
             start = len(m["projects"])
-            for k in range(start + 1, start + a.projects + 1):
+            # --projects is the TOTAL wanted (a rerun tops up, never doubles). The manifest is the record: run from the folder that has it.
+            missing = max(0, a.projects - start)
+            print(f"projects: {start} in the manifest, {a.projects} wanted, {missing} to create")
+            for k in range(start + 1, start + missing + 1):
                 cl = clients[(k - 1) % len(clients)]
                 p = api.call("POST", "/projects", json={
                     "project_name": f"{TAG}Proj-{k:04d}", "client_id": cl["id"],
@@ -140,7 +168,7 @@ def main():
                 if k % 10 == 0:
                     save_manifest(m)
             save_manifest(m)
-            print(f"projects: created {a.projects} (total in manifest {len(m['projects'])})")
+            print(f"projects: created {missing} (total in manifest {len(m['projects'])})")
     print(f"done in {time.time() - t0:.1f} s; manifest: {manifest_path(a.env)}")
 
 

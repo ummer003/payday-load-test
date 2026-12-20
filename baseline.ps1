@@ -8,7 +8,8 @@ param(
   [string]$Target = 'local03',
   [string[]]$Flows = @('read-only', 'search', 'reports', 'banking', 'payroll-calc', 'timecard-copy', 'timecard-entry', 'lock-invoice'),
   [int]$Repeats = 3,
-  [int]$PauseSeconds = 25
+  [int]$PauseSeconds = 25,
+  [string]$UsersFile = 'users-10.local.json'   # load users (qa-loadtest-4..); lock-invoice, search and banking use users.local.json (admin: Clients / Employees / Banking are /403 for the load users)
 )
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $here
@@ -20,7 +21,8 @@ foreach ($flow in $Flows) {
   for ($i = 1; $i -le $n; $i++) {
     Write-Host "=== $flow pass $i of $n  $(Get-Date -Format HH:mm:ss)"
     $before = @(Get-ChildItem (Join-Path $here 'results') -Directory | ForEach-Object Name)
-    & (Join-Path $here 'run.ps1') -Profile check -Flow $flow -Target $Target -Samples -NoThresholds | Out-Null
+    $uf = if (@('lock-invoice', 'search', 'banking') -contains $flow) { 'users.local.json' } else { $UsersFile }
+    & (Join-Path $here 'run.ps1') -Profile check -Flow $flow -Target $Target -UsersFile $uf -Samples -NoThresholds | Out-Null
     $new = Get-ChildItem (Join-Path $here 'results') -Directory | Where-Object { $before -notcontains $_.Name } | Sort-Object Name | Select-Object -Last 1
     if ($new) { Add-Content $list "$flow|$($new.FullName)" } else { Write-Warning "no result folder for $flow pass $i" }
     Start-Sleep -Seconds $PauseSeconds   # also keeps each account under 5 logins a minute

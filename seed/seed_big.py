@@ -14,8 +14,7 @@ from datetime import date, datetime, timedelta
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import seed_a as s
 
-PERIOD_START, PERIOD_END, PAY_DATE = date(2026, 12, 6), date(2026, 12, 12), date(2026, 12, 30)
-HIRE = "2026-11-01"
+PERIOD_START, PERIOD_END, PAY_DATE, HIRE = s.period_from_env()
 lock = threading.Lock()
 
 
@@ -23,6 +22,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--env", default="local03")
     ap.add_argument("--workers", type=int, required=True)
+    ap.add_argument("--index", type=int, default=0, help="2nd, 3rd ... project of the SAME size: own names, e-mails and SSNs. 0 = the first one (LT-Big-0175). How many fit depends on the size (SSN group digits), see seed_all.py")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--calculate", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
@@ -31,8 +31,11 @@ def main():
     m.setdefault("big", [])
     if not m["clients"]:
         sys.exit("no seed client in the manifest: run seed_a.py --projects N first")
-    tpl = json.load(open(os.path.join(s.HERE, "_template_engagement.json"), encoding="utf-8"))
-    tag = f"{a.workers:04d}"
+    span = a.workers // 100 + 1  # SSN group digits one project uses; each index moves up by that many
+    if a.index < 0 or 10 + (a.workers // 100) + span * a.index > 99:
+        sys.exit(f"--index {a.index} does not fit for {a.workers} workers (SSN group digits run out)")
+    tpl = json.load(open(s.template_path(a.env), encoding="utf-8"))
+    tag = f"{a.workers:04d}" + (f"-{a.index}" if a.index else "")
     pname = f"LT-Big-{tag}"
     rec = next((b for b in m["big"] if b["project"] == pname), None)
     have = len(rec["engagements"]) if rec else 0
@@ -64,7 +67,7 @@ def main():
         sess.s.headers["Authorization"] = api.s.headers["Authorization"]
         wk = sess.call("POST", "/workers", json={
             "first_name": "LB", "last_name": f"{tag} W{w:03d}", "date_of_birth": "1990-01-15", "gender": "male",
-            "ssn": f"{area}-{w // 100 + 10:02d}-{w % 100 + 1000:04d}", "tin_type": "SSN",
+            "ssn": f"{area}-{w // 100 + 10 + span * a.index:02d}-{w % 100 + 1000:04d}", "tin_type": "SSN",
             "email": f"lb{tag}.w{w:03d}@yopmail.com", "address_line1": "100 Load Test St", "state_name": "California",
             "city_name": "Los Angeles", "county_name": "Los Angeles", "zip_code": "90001", "worker_type": "individual",
             "default_federal_filing_status_id": tpl["federal_filing_status_id"]})
@@ -119,7 +122,7 @@ def main():
     path = os.path.join(s.ROOT, "data", "bigprojects.local.json")
     data = json.load(open(path)) if os.path.exists(path) else {"target": a.env, "runs": []}
     data["runs"] = [r for r in data["runs"] if r["project"] != pname] + [{
-        "project": pname, "workers": a.workers, "start": str(PERIOD_START), "end": str(PERIOD_END), "pay_date": str(PAY_DATE),
+        "project": pname, "workers": a.workers, "index": a.index, "start": str(PERIOD_START), "end": str(PERIOD_END), "pay_date": str(PAY_DATE),
         "path": f"/projects/{pid}/payroll/runs/{rec['run_id']}"}]
     json.dump(data, open(path, "w"), indent=1)
     print(f"done in {time.time() - t0:.0f} s; data/bigprojects.local.json updated")

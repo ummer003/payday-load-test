@@ -1,0 +1,17 @@
+{
+  "_note": "Copy to seed/plan.<env>.json (plan.*.json is local) and edit. Check with: python seed/seed_all.py --plan <file> --check-plan. This example = what LOCAL_03 holds now plus the 250 / 300 big projects. R-steps are NOT listed: add them under big when the client says if the 400+ paycheck run is one project or many (workers x projects).",
+  "env": "local03",
+  "period": { "start": "2026-12-06", "end": "2026-12-12", "pay_date": "2026-12-30", "hire": "2026-11-01" },
+  "entry_week": "2027-01-03",
+  "users": { "count": 10, "first": 4 },
+  "employer": "PayDay",
+  "clients": 1,
+  "projects": 20,
+  "per_user": { "projects": 10, "workers": 5 },
+  "big": [
+    { "workers": 175, "projects": 1, "calculate": false },
+    { "workers": 250, "projects": 1, "calculate": false },
+    { "workers": 300, "projects": 1, "calculate": false }
+  ],
+  "lock": { "projects": 10, "workers": 1, "start": "2026-12-20", "end": "2026-12-26", "pay_date": "2027-01-06" }
+}

@@ -14,10 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import seed_a as s
 
 ROOT = s.ROOT
-TEMPLATE = os.path.join(s.HERE, "_template_engagement.json")
-PERIOD_START, PERIOD_END, PAY_DATE = date(2026, 12, 6), date(2026, 12, 12), date(2026, 12, 30)  # Sun..Sat, pay date in the future
-ENTRY_WEEK = "2027-01-03"  # a week with no days, for the timecard-entry flow
-HIRE = "2026-11-01"
+PERIOD_START, PERIOD_END, PAY_DATE, HIRE = s.period_from_env()  # default Sun 6 Dec .. Sat 12 Dec 2026, pay date 30 Dec (seed_all.py sets LT_* from the plan)
+ENTRY_WEEK = os.environ.get("LT_ENTRY_WEEK", "2027-01-03")  # a week with no days, for the timecard-entry flow
 
 
 def main():
@@ -32,7 +30,7 @@ def main():
     m.setdefault("seeded", [])
     if len(m["projects"]) < a.projects:
         sys.exit(f"manifest has {len(m['projects'])} projects; run seed_a.py --projects {a.projects} first")
-    tpl = json.load(open(TEMPLATE, encoding="utf-8"))
+    tpl = json.load(open(s.template_path(a.env), encoding="utf-8"))
     done = {x["project_id"] for x in m["seeded"] if x.get("run_id")}
     todo = [p for p in m["projects"][: a.projects] if p["id"] not in done]
     print(f"{a.projects} projects wanted, {len(done)} already seeded, {len(todo)} to build, {a.workers} workers each")

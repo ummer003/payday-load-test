@@ -10,6 +10,9 @@ import { timed, think } from '../lib/measure.js';
 export const stepTime = new Trend('lockinv_step_ms', true);
 export const stepOk = new Rate('lockinv_step_ok');
 export const cycleOk = new Rate('lockinv_cycle_ok');
+// A caller can pass its own metric set (big-run.js does, so big-project timings are not judged by the small-project limits).
+const DEFAULT_METRICS = { stepTime, stepOk, cycleOk };
+let M = DEFAULT_METRICS;
 
 const DIALOG = '//*[@role="dialog"]';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -38,8 +41,8 @@ async function step(name, fn) {
   const start = Date.now();
   let ok = false;
   try { ok = !!(await fn()); } catch (e) { console.warn(`lock-invoice ${name}: ${e}`); }
-  stepTime.add(Date.now() - start, { step: name });
-  stepOk.add(ok, { step: name });
+  M.stepTime.add(Date.now() - start, { step: name });
+  M.stepOk.add(ok, { step: name });
   check(ok, { [`lock-invoice ${name}`]: (v) => v });
   return ok;
 }
@@ -182,7 +185,8 @@ async function voidRun(page) {
   return false;
 }
 
-export async function lockInvoiceFlow(page, env, item) {
+export async function lockInvoiceFlow(page, env, item, metrics) {
+  M = metrics || DEFAULT_METRICS;
   const period = periodText(item.start);
   let ok = await step('open_payroll', async () => { await openPayroll(page, env, item.project); return true; });
   if (!ok) return false;
@@ -206,11 +210,11 @@ export async function lockInvoiceFlow(page, env, item) {
       if (__ENV.OUT_DIR) {
         try { await page.screenshot({ path: `${__ENV.OUT_DIR}/lockinv-${name}-failed-${Date.now()}.png`, fullPage: true }); } catch (e) { /* ignore */ }
       }
-      cycleOk.add(false);
+      M.cycleOk.add(false);
       return false;
     }
     await think(page, 500, 1500);
   }
-  cycleOk.add(true);
+  M.cycleOk.add(true);
   return true;
 }

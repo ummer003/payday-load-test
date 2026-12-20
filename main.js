@@ -9,6 +9,7 @@ import { planFor } from './config/mix.js';
 import { THRESHOLDS } from './config/thresholds.js';
 import { login } from './lib/auth.js';
 import { readOnlyFlow } from './flows/read-only.js';
+import { adminBrowseFlow } from './flows/admin-browse.js';
 import { payrollCalcFlow } from './flows/payroll-calc.js';
 import { timecardCopyFlow } from './flows/timecard-copy.js';
 import { searchFlow } from './flows/search.js';
@@ -16,10 +17,11 @@ import { reportsFlow } from './flows/reports.js';
 import { bankingFlow } from './flows/banking.js';
 import { lockInvoiceFlow } from './flows/lock-invoice.js';
 import { timecardEntryFlow } from './flows/timecard-entry.js';
+import { bigRunFlow } from './flows/big-run.js';
 
 const ENV = getEnv();
 const FLOW = __ENV.FLOW || 'read-only';
-const FLOWS = ['read-only', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'timecard-entry', 'login-only'];
+const FLOWS = ['read-only', 'admin-browse', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'timecard-entry', 'big-run', 'login-only'];
 const MIXED = FLOW === 'mixed'; // every flow at once, users split by config/mix.js
 if (!MIXED && !FLOWS.includes(FLOW)) throw new Error(`Unknown FLOW "${FLOW}". Use one of: ${FLOWS.join(', ')}, mixed`);
 const PLAN = MIXED ? planFor(__ENV.PROFILE, parseInt(__ENV.VUS || '', 10) || 0) : null;
@@ -30,9 +32,21 @@ const uses = (...flows) => MIXED ? flows.some((f) => PLAN.some((p) => p.flow ===
 // -e USERS_FILE=<name> picks another file in data/ (e.g. users-same.local.json).
 const USERS = new SharedArray('users', () => JSON.parse(open(`./data/${__ENV.USERS_FILE || 'users.local.json'}`)).users);
 
+// Flows that only an ADMIN login (PAYDAY_ADMIN) can open: Clients / Employees / Payroll / Reports are /403 for the PAYMASTER
+// load users (19 Dec 2026). Their users are NOT taken from USERS_FILE: they are the first ADMIN_COUNT entries of
+// data/users.local.json (admin@payday.com, ummer@yopmail.com), read in place (no password is copied to another file).
+// One admin login per user of these flows (never two users on one account: 5 logins a minute per account).
+const ADMIN_FLOWS = ['reports', 'admin-browse'];
+const ADMIN_COUNT = 2;
+const ADMINS = new SharedArray('admins', () => {
+  if (!uses(...ADMIN_FLOWS)) return [];
+  return JSON.parse(open('./data/users.local.json')).users.slice(0, ADMIN_COUNT);
+});
+
 // data/runs.local.json (made by setup/l03_payroll_runs.py): one unlocked payroll run per virtual user
+// (read-only users open the project of "their" run, so they need the file too)
 const RUNS = new SharedArray('runs', () => {
-  if (!uses('payroll-calc')) return [];
+  if (!uses('payroll-calc', 'read-only')) return [];
   const d = JSON.parse(open('./data/runs.local.json'));
   if (d.target !== ENV.key) throw new Error(`data/runs.local.json is for "${d.target}", not "${ENV.key}"`);
   return d.runs;
@@ -54,13 +68,25 @@ const LOCKRUNS = new SharedArray('lockruns', () => {
   return d.items;
 });
 
+// data/bigprojects.local.json (made by seed/seed_big.py): the big projects and their run paths for the big-run flow.
+// -e BIG_WORKERS=<n> keeps only the projects with n workers (e.g. 175); user k of the flow takes project k (wraps around).
+const BIGRUNS = new SharedArray('bigruns', () => {
+  if (!uses('big-run')) return [];
+  const d = JSON.parse(open('./data/bigprojects.local.json'));
+  if (d.target !== ENV.key) throw new Error(`data/bigprojects.local.json is for "${d.target}", not "${ENV.key}"`);
+  const want = parseInt(__ENV.BIG_WORKERS || '', 10);
+  const runs = want > 0 ? d.runs.filter((r) => r.workers === want) : d.runs;
+  if (runs.length === 0) throw new Error(`big-run: no project with ${want} workers in data/bigprojects.local.json (seed it with seed/seed_big.py)`);
+  return runs;
+});
+
 export const options = {
   scenarios: buildScenarios(__ENV.PROFILE, PLAN),
   thresholds: THRESHOLDS,
 };
 
 // One pass of a flow. `local` = this user's number WITHIN the flow (picks its run / worker / period).
-async function onePass(page, flow, local) {
+async function onePass(page, flow, local, vu) {
   if (flow === 'payroll-calc') {
     if (local >= RUNS.length) console.warn(`${flow} user ${local + 1}: only ${RUNS.length} runs, sharing run ${(local % RUNS.length) + 1}`);
     await payrollCalcFlow(page, ENV, RUNS[local % RUNS.length]);
@@ -77,8 +103,15 @@ async function onePass(page, flow, local) {
   } else if (flow === 'lock-invoice') {
     if (local >= LOCKRUNS.length) console.warn(`${flow} user ${local + 1}: only ${LOCKRUNS.length} periods, sharing period ${(local % LOCKRUNS.length) + 1} (two users on one period will clash)`);
     await lockInvoiceFlow(page, ENV, LOCKRUNS[local % LOCKRUNS.length]);
+  } else if (flow === 'big-run') {
+    if (local >= BIGRUNS.length) console.warn(`${flow} user ${local + 1}: only ${BIGRUNS.length} big projects, sharing project ${(local % BIGRUNS.length) + 1} (two users on one run will clash)`);
+    await bigRunFlow(page, ENV, BIGRUNS[local % BIGRUNS.length]);
   } else if (flow === 'read-only') {
-    await readOnlyFlow(page, ENV);
+    // each user opens the project of the run with its own number (data/runs.local.json = one LT-Proj per user)
+    if (vu >= RUNS.length) console.warn(`${flow} user ${vu + 1}: only ${RUNS.length} projects, sharing project ${(vu % RUNS.length) + 1}`);
+    await readOnlyFlow(page, ENV, RUNS[vu % RUNS.length]);
+  } else if (flow === 'admin-browse') {
+    await adminBrowseFlow(page, ENV);
   } else if (flow === 'search') {
     await searchFlow(page, ENV);
   } else if (flow === 'reports') {
@@ -97,9 +130,18 @@ async function onePass(page, flow, local) {
 const PASS_PAUSE_S = parseInt(__ENV.PASS_PAUSE_S || '30', 10);
 
 async function userSession(flow, vu, local) {
-  const user = USERS[vu % USERS.length];
-  if (vu >= USERS.length) {
-    console.warn(`VU ${vu + 1}: only ${USERS.length} logins in the users file - sharing "${user.email}" (more than 5 logins a minute on one account are blocked)`);
+  let user;
+  if (ADMIN_FLOWS.includes(flow)) {
+    // admin-only flows: the n-th user of this flow gets the n-th admin login
+    user = ADMINS[local % ADMINS.length];
+    if (local >= ADMINS.length) {
+      console.warn(`${flow} user ${local + 1}: only ${ADMINS.length} admin logins - sharing "${user.email}" (more than 5 logins a minute on one account are blocked)`);
+    }
+  } else {
+    user = USERS[vu % USERS.length];
+    if (vu >= USERS.length) {
+      console.warn(`VU ${vu + 1}: only ${USERS.length} logins in the users file - sharing "${user.email}" (more than 5 logins a minute on one account are blocked)`);
+    }
   }
   const single = __ENV.PROFILE === 'check' || flow === 'login-only';
   const context = await browser.newContext();
@@ -108,7 +150,7 @@ async function userSession(flow, vu, local) {
     if (!(await login(page, ENV, user))) return; // no point going on if login failed
     do {
       try {
-        await onePass(page, flow, local);
+        await onePass(page, flow, local, vu);
       } catch (e) {
         console.warn(`VU ${vu + 1} (${flow}): ${e}`);
         break; // a broken tab: stop this user (a new iteration logs in again)

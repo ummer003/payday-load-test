@@ -6,3 +6,10 @@ seed/*.log
 results/
 __pycache__/
 *.pyc
+data/backup-lock/
+seed/envs.local.json
+seed/plan.*.json
+!seed/plan.example.json
+seed/_template_engagement.*.json
+!seed/_template_engagement.json
+!seed/plan.*.example.json

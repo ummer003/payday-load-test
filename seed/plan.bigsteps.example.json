@@ -1,0 +1,44 @@
+{
+  "_note": "B-steps = ONE project of 175 / 250 / 300 workers each. R-steps = the client's 400+ paychecks are spread over DIFFERENT projects (client answer, 20 Dec 2026), and a payroll run belongs to one project, so an R-step is N runs calculated around the same time. Pool of 32 projects x 25 workers (25 = client's average per project): R1 450 paychecks = first 18 projects, R2 600 = first 24, R3 800 = all 32. 25 workers per project and the project counts are OUR reading of the client's averages, not a client figure: change them here if the client gives better ones. Seeding the pool takes about 60 min (800 workers). Per-user part as in plan.example.json.",
+  "env": "local03",
+  "period": {
+    "start": "2026-12-06",
+    "end": "2026-12-12",
+    "pay_date": "2026-12-30",
+    "hire": "2026-11-01"
+  },
+  "entry_week": "2027-01-03",
+  "users": {
+    "count": 10,
+    "first": 4
+  },
+  "employer": "PayDay",
+  "clients": 1,
+  "projects": 20,
+  "per_user": {
+    "projects": 10,
+    "workers": 5
+  },
+  "big": [
+    {
+      "workers": 175,
+      "projects": 1,
+      "calculate": false
+    },
+    {
+      "workers": 250,
+      "projects": 1,
+      "calculate": false
+    },
+    {
+      "workers": 300,
+      "projects": 1,
+      "calculate": false
+    },
+    {
+      "workers": 25,
+      "projects": 32,
+      "calculate": false
+    }
+  ]
+}
