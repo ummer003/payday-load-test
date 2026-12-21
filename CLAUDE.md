@@ -6,6 +6,7 @@ rely on this file, `README.md` (how every flow, profile and script works) and `L
 Files in this folder you should know about:
 - `SETUP-NEW-DEVICE.md` = checklist for a computer that has never run this test (software to install, what to copy, network checks, date-bound data, caveats). **If this is a new computer, do that file first.**
 - `MAIN-PC-START-FOR-LAN.md` = what the user must start on the main PC so this computer can reach the app (you cannot do it from here).
+- `report.py` = builds `LOAD-TEST-REPORT.html` from result folders (see section 5, 21 Dec update). `run.ps1` calls it at the end of every run.
 - `README.md` = every flow, profile, script and past result. `LOAD-TEST-PLAN-v2.md` = the agreed numbers.
 - `RUN-DAY-CHECKLIST.md` = ordered steps for the first run on a real environment. `tests/README.md` = mock tests for seed and flows (run them after changing either). `DEV-NOTE-*.md` = notes for dev/ops (the user sends them). `seed/seed_all.py` = the seed entry point (plans in `seed/plan.*.example.json`).
 
@@ -25,7 +26,8 @@ Client numbers behind this: ~150 active clients, 751+ new projects/year, ~500 wo
   Seeding test data uses the API (`seed/*.py`); that was agreed.
 - 5 users, then 10. Mix per size lives in `config/mix.js` (`MIXES[5]` = 2 calc / 1 entry / 1 reports / 1 browse; `MIXES[10]` = 3 / 3 / 2 / 2). Pick with `-e MIX=5|10`.
 - **Year-of-data seed is SKIPPED.** The big-project test stays in scope.
-- Pass/fail limit per flow = 1-user baseline (slowest of 3 runs) x 3, floor 2 s (`baseline.py`, results in `data/baseline.local.json`).
+- **MEASURE-ONLY IS THE DEFAULT (decided by the user 21 Dec 2026).** `run.ps1` records every step time and does not judge pass/fail; the deliverable is the measured numbers + `LOAD-TEST-REPORT.html`, analysed and sent to dev/ops. Pass/fail is opt-in: `.\run.ps1 ... -Judge` (exit code 99 on a breach). Reason: the client gave no target times; the old limits came only from our own 1-user baseline. `config/thresholds.js` was NOT changed and stays as the REFERENCE; new limits are re-derived from measured numbers on the target environment, with the user's OK.
+- Old pass/fail rule (now only with `-Judge`): limit per flow = 1-user baseline (slowest of 3 runs) x 3, floor 2 s (`baseline.py`, results in `data/baseline.local.json`).
   Errors must be under 1 %. Calculate time for big run (proposal, not agreed): B1 and R1 within 10 min.
 - `lock-invoice` is never part of the mix (each pass leaves a Voided run + a draft invoice that cannot be deleted). Separate runs only, about 5 passes per step.
 - Banking "Build file" is not in any flow yet (needs a locked run + Issue payments + Settle now + second-role approval).
@@ -52,7 +54,17 @@ Client numbers behind this: ~150 active clients, 751+ new projects/year, ~500 wo
 - Big projects: `LT-Big-0010` (probe) and `LT-Big-0175` (175 workers, calculated once in 150 s). Run paths in `data/bigprojects.local.json`; the `big-run` and `r-step` flows read them. 250, 300 and the R pool: `python seed/seed_all.py --plan seed/plan.bigsteps.example.json --check-plan` first, then `--preflight`, then `--yes` only with the user's OK (about 4.6 s per worker, 175 took 16 min).
 - Seed scripts keep their log in `seed/manifest.<env>.json`. `seed/cleanup_a.py` deletes LT- projects/clients and **inactivates** users (deleting a user who has logged in crashes the API). Cleanup of workers/runs is untested.
 
-## 5. Status at 20 Dec 2026
+## 5. Status at 21 Dec 2026 (20 Dec block below, then the 21 Dec update)
+**Update 21 Dec 2026 (clone `load-test-remote` made today; the original `..\load-test` was NOT changed):**
+- `run.ps1`: measure-only default (`--no-thresholds` unless `-Judge`); every sample saved always (`samples.json`, or `series.json.gz` for `-Profile soak`); `-NoThresholds` / `-Samples` kept as no-ops for `baseline.ps1`; at the end it runs `python report.py <run folder>` (`-NoReport` skips). k6's own `report.html` is still written too.
+- `report.py` (new, read-only on app and results): offline HTML `LOAD-TEST-REPORT.html` = runs table, top-10 slowest steps, run comparison (1 vs 5 vs 10 users), per step n/min/median/p95/max + OK share + failed tries, hourly medians for runs over 1.5 h, old limits as a reference column only, notes box for dev/ops findings and server CPU/memory/DB (typed by hand; the test cannot measure those). Whole session: `python report.py --all` (writes `results\LOAD-TEST-REPORT.html`).
+- Step-timer check of all flows done. Fixes: (1) every step time now carries tag `ok` = true/false, so a timeout or error page no longer inflates the times: the report uses successful tries only and lists failed tries in their own column (flows touched: lib/measure.js, payroll-calc, banking, big-run, lock-invoice, r-step, reports, search, timecard-copy, timecard-entry); (2) timecard-entry clock now stops when the save is seen, BEFORE its fixed 3 s pause, so it reads about 3 s lower than the 19 Dec baseline (older results and `baseline.local.json` include the 3 s).
+- Verified only by: JS syntax check of every flow file, and `report.py` on old LOCAL_03 check results + a synthetic file with an `ok:false` sample. **NOT run with k6 against a real app after these edits.** Next safe step: one 1-user `.\run.ps1 -Profile check -Flow read-only` and open the report (needs the user's go-ahead for which PC/env).
+- Known gaps in step timing, NOT built: `big-run` has no timers for invoice PDF, payroll register / journal reports, check print, direct-deposit file build (the plan section 5 wants them per B/R step); `r-step` done-time is checked in rounds of page loads (a few seconds of granularity); `admin-browse` pages have no baseline (placeholder 5 s limits, only matter with `-Judge`).
+- Open decisions for the user: B1/R1 calculate time and report ok-rate limit (proposals only; matter once `-Judge` is used); when to re-derive limits from measured numbers; whether `report.py` should also read server monitor numbers from dev/ops.
+- Conversation summary of the decision path: user asked whether the setup has expected times or just measures -> answer: limits were derived from our own baseline (no client target) -> user asked for a measure-and-analyse setup with an HTML report -> chose measure-only as the default for every run -> asked for the flow step-timer check (done above).
+
+## Status at 20 Dec 2026 (still valid unless the 21 Dec update says otherwise)
 Done:
 - All flows built and checked with 1 user: read-only, search, payroll-calc, timecard-copy, timecard-entry, reports, banking (read-only), lock-invoice. New: `big-run` (B-steps, `-BigWorkers`, `-BigLock`) and `r-step` (R-steps, `-RRuns`, `-RSync`, summary `rstep.py`). `-Flow mixed` works; mix 5 and 10 verified with `k6 inspect`.
 - 1-user baseline done (19 Dec) and real thresholds applied; 5-user mixed runs done 19-20 Dec on LOCAL_03 (only the report limits were crossed, while `maintenance.hot_cost_sweep` blocked the reports worker; see README).
@@ -79,19 +91,19 @@ Known app behaviour seen during checks (report as app findings, do not hide):
 - The "saved" toast in timecard entry shows only a few seconds; the flow also accepts "day total turned non-zero".
 
 ## 6. When a run does not go as expected
-1. **Look first, change nothing.** Read `results/<run>/summary.json` and `report.html`, the failed-login screenshots saved in the run folder, and the k6 output. Compare with `config/thresholds.js` and `data/baseline.local.json`.
+1. **Look first, change nothing.** Open `results/<run>/LOAD-TEST-REPORT.html` first, then `summary.json` and k6's `report.html`, the failed-login screenshots saved in the run folder, and the k6 output. Compare with `config/thresholds.js` and `data/baseline.local.json`.
 2. Decide and tell the user plainly which one it is:
    - **Test setup problem** (wrong data, shared worker/run between two users, login limit hit, Chrome crash from low RAM, stale seed data, wrong URL): fix it in this folder (flows, mix, profiles, seed, data files), explain what you changed and why, re-run the smallest case that proves it.
    - **Robot machine too weak** (RAM/CPU full, Chrome exits with status 1, logins hang on "Signing in..."): that is not an app result. Lower users, raise `STAGGER` (seconds between user starts, default 10; try 40), or tell the user the machine is the limit.
    - **App is slow or wrong** (slow calculate, Queued reports, wrong totals, errors under normal load): this is the result we want to catch. Do not tune the test until it passes. Describe it with numbers and the screen where it happened and give it to the user.
 3. **Never loosen a threshold, drop a flow, or cut users to turn a failing run green.** Threshold changes need the user's OK and a stated reason (for example a new 1-user baseline).
 4. Run new or changed flows with 1 user first (3 times), then the full mix. Use `-Profile check` for a single pass.
-5. Reruns after a change: the run exit code 99 means a threshold was crossed (the test itself ran).
+5. Reruns after a change: exit code 99 means a threshold was crossed, but only runs started with `-Judge` can do that (measure-only is the default since 21 Dec). In a measure-only run read the report; a step that always fails shows as 'failed tries' / low OK share.
 
 ## 7. What you may change and what you must ask first
 Change freely (inside this folder): flows, `config/mix.js`, `config/profiles.js`, `lib/`, `main.js`, scripts, `config/environments.js` (add a LAN entry only), README notes.
 Ask the user first:
-- anything that changes `config/thresholds.js` or the pass/fail rules,
+- anything that changes `config/thresholds.js`, the pass/fail rules, or the measure-only default,
 - creating or deleting data in the app (seed or cleanup scripts, new users/projects/runs), or running `lock-invoice` / banking (they use up runs and leave records),
 - unblocking TEST or pointing the test at any environment other than the main PC's LOCAL_03 data,
 - starting long runs (soak 4-8 h) or runs with more than 5 users,

@@ -91,7 +91,7 @@ async function runOne(page, name, kind, key) {
   } catch (e) {
     console.warn(`report "${name}": ${e}`);
   }
-  reportTime.add(Date.now() - start, { report: key });
+  reportTime.add(Date.now() - start, { report: key, ok: String(ok && datesOk) });
   reportOk.add(ok && datesOk, { report: key });
   check(ok && datesOk, { [`report "${name}" ready`]: (v) => v });
 

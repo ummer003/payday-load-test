@@ -53,7 +53,7 @@ async function openTab(page, name, labels) {
     console.warn(`banking ${name}: ${e}`);
   }
   if (__ENV.DEBUG_SHOTS) console.log(`banking ${name}: ${Date.now() - start} ms, ok=${ok}`);
-  bankTabTime.add(Date.now() - start, { tab: name });
+  bankTabTime.add(Date.now() - start, { tab: name, ok: String(ok) });
   bankTabOk.add(ok, { tab: name });
   check(ok, { [`banking ${name} opened`]: (v) => v });
   return ok;

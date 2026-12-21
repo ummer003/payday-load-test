@@ -176,7 +176,7 @@ export async function timecardCopyFlow(page, env, item) {
       if (__ENV.OUT_DIR) await page.screenshot({ path: `${__ENV.OUT_DIR}/timecard-copy-failed-${Date.now()}.png`, fullPage: true });
     } catch (e2) { /* diagnostics only */ }
   }
-  copyTime.add(Date.now() - start, { worker: item.worker });
+  copyTime.add(Date.now() - start, { worker: item.worker, ok: String(ok) });
   copyOk.add(ok);
   check(ok, { 'previous week copied': (v) => v });
 

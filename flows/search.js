@@ -52,7 +52,7 @@ async function searchFor(page, name, term, expectRows) {
       first = await firstRow(page);
       if (expectRows ? n > 0 && first.includes(want) : !first.includes(want)) { ok = true; break; }
     }
-    searchTime.add(Date.now() - t0, { page: name, kind: expectRows ? 'match' : 'nomatch' });
+    searchTime.add(Date.now() - t0, { page: name, kind: expectRows ? 'match' : 'nomatch', ok: String(ok) });
     if (!ok) console.warn(`search ${name} "${term}": ${n} rows, first row "${first.slice(0, 60)}"`);
   } catch (e) {
     console.warn(`search ${name} "${term}": ${e}`);

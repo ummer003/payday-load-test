@@ -94,7 +94,7 @@ export async function rStepFlow(page, env, mine, total) {
       } catch (e) { /* page not ready: try again next round */ }
       if (done) {
         const tags = { runs: String(total), kind: p.kind };
-        rCalc.add(Date.now() - p.t, tags);
+        rCalc.add(Date.now() - p.t, { ...tags, ok: 'true' });
         rCalcOk.add(true, { runs: String(total) });
         pending.splice(pending.indexOf(p), 1);
       }
@@ -103,7 +103,7 @@ export async function rStepFlow(page, env, mine, total) {
   }
   for (const p of pending) {
     console.warn(`r-step ${p.item.project}: not Calculated after ${LIMIT_MS / 60000} min`);
-    rCalc.add(Date.now() - p.t, { runs: String(total), kind: p.kind });
+    rCalc.add(Date.now() - p.t, { runs: String(total), kind: p.kind, ok: 'false' });
     rCalcOk.add(false, { runs: String(total) });
     allOk = false;
   }

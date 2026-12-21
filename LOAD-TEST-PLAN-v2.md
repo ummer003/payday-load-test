@@ -80,6 +80,8 @@ Banking-build: single user, 2-3 locked runs (you agreed), not in the mix.
 Lock-invoice: separate runs only (it leaves voided runs and draft invoices); max ~5 passes per step.
 
 ## 7. Pass / fail limits
+> **21 Dec 2026 decision:** runs are MEASURE-ONLY by default (`run.ps1`; pass/fail only with `-Judge`). The limits below are the reference and the way to judge later; the deliverable now is the measured step times and `LOAD-TEST-REPORT.html` for dev/ops. See CLAUDE.md section 5.
+
 - Per-flow screen time: 1-user baseline (slowest) x 3, floor 2 s (agreed 11 Dec, `baseline.py`). The 5-user and 10-user steps must stay within it.
 - Errors: **< 1 %** failed steps, 0 data errors (wrong totals, duplicate paychecks) **[decide]**.
 - Time to calculate big run **[decide, proposal]**: B1 and R1 within 10 min, R2 within 15 min; client to confirm what is acceptable.

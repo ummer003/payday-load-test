@@ -41,7 +41,7 @@ async function step(name, fn) {
   const start = Date.now();
   let ok = false;
   try { ok = !!(await fn()); } catch (e) { console.warn(`lock-invoice ${name}: ${e}`); }
-  M.stepTime.add(Date.now() - start, { step: name });
+  M.stepTime.add(Date.now() - start, { step: name, ok: String(ok) });
   M.stepOk.add(ok, { step: name });
   check(ok, { [`lock-invoice ${name}`]: (v) => v });
   return ok;

@@ -425,3 +425,10 @@ Follow-up to the code review: every flow was read for early exits that record no
 - `LOAD-TEST-PLAN-v2.md`: section 5 now records the client's answer (400+ paychecks = different projects; R = many runs, pool 32 x 25; R1/R2/R3 = 18/24/32 runs), section 8 has a status line, section 7 notes the open report ok-rate limit. Numbers and limits themselves unchanged.
 - `SETUP-NEW-DEVICE.md`: notes on `seed/envs.local.json`, no manifest on a fresh clone (do not seed from there), the `big-run` / `r-step` commands, the mock tests, and a pointer to `RUN-DAY-CHECKLIST.md`.
 - State at end of day: nothing new has run against a real app; seed orchestrator, `big-run`, `r-step` are mock-tested only; main PC was unreachable. Next: when the main PC is up, follow `RUN-DAY-CHECKLIST.md` (preflight, canary, duplicate-day probe), then seed 250/300 + pool with the user's OK.
+
+## Measure-only default and the HTML report (21 Dec 2026)
+- `run.ps1` is now **measure-only**: it records every step time (samples.json, or series.json.gz for soak) and does NOT judge pass/fail. Add `-Judge` to get the old pass/fail against `config\thresholds.js`. `-NoThresholds` / `-Samples` still work (no-ops).
+- At the end of every run `report.py` writes `<result folder>\LOAD-TEST-REPORT.html` (per-step n/min/median/p95/max, ok share, top-10 slowest, hourly view for runs over 1.5 h). The old limits show only as a reference column.
+- One report for a whole test session: `python report.py --all` (writes `results\LOAD-TEST-REPORT.html`, with a run comparison), or list the folders: `python report.py <folder1> <folder2> ...`.
+- Server CPU/memory/DB numbers are not measured by the test: type them into the notes box at the end of the report (from dev/ops monitor).
+- Step-timer check 21 Dec 2026: every step time now carries an `ok` tag (true/false). `report.py` keeps failed attempts (timeouts, error pages) out of the step times and lists them in their own column. Timecard-entry time now stops when the save is seen (before our fixed 3 s pause), so it reads about 3 s lower than the 19 Dec baseline. Search times are split match / nomatch in the report.

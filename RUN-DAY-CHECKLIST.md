@@ -1,5 +1,8 @@
 # Run-day checklist: first load test on the real (approved) environment
 
+> **21 Dec 2026: `run.ps1` is MEASURE-ONLY by default** (no pass/fail, exit code 99 only with `-Judge`); `-Samples` is now always on; every run writes `LOAD-TEST-REPORT.html` in its folder. Where a step below says a run must pass its limits, read the report instead, or add `-Judge`. See CLAUDE.md section 5.
+
+
 Order matters. Stop at the first problem and tell the user in plain words before going on. `<env>` = the name of the environment, the same
 everywhere: `config/environments.js` key, `TARGET`, the plan's `env`, `seed/envs.local.json`. **STOP-AND-ASK** marks steps that create data,
 use up runs, or need a decision (CLAUDE.md section 7). The user flips `allowed: true`, Claude never does.

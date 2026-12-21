@@ -1,4 +1,4 @@
-# Runs the PayDay load test and saves an HTML report under results\.
+# Runs the PayDay load test and saves the step times + an HTML report under results\. MEASURE-ONLY by default (add -Judge for pass/fail).
 # Examples:
 #   .\run.ps1 -Profile check                 # 1 user, 1 pass - proves the setup works
 #   .\run.ps1 -Profile load -Vus 15          # normal load with 15 users
@@ -14,9 +14,11 @@ param(
   [int]$RRuns = 0,         # flow r-step: how many runs to calculate at once (18 = R1, 24 = R2, 32 = R3); 0 = all projects of 25 workers in the data file
   [int]$RSync = 0,         # flow r-step: seconds after the start when all users click (logins must be done by then; default 60)
   [switch]$BigLock,        # flow big-run: lock + invoice + void the big run instead of only calculating (leaves a Voided run + draft invoice per pass: ask first)
-  [switch]$NoThresholds,   # do not judge pass/fail (used while measuring the baseline)
-  [switch]$Samples,  # also save every measured sample (samples.json) - needed by baseline.ps1; big for long runs
-  [switch]$Series    # save every sample gzip-compressed (series.json.gz) - for long runs; read with: python hourly.py <result folder>
+  [switch]$Judge,          # OPT-IN pass/fail against config\thresholds.js (exit code 1 on a breach). Default = MEASURE ONLY: every step time is recorded and reported, nothing is judged
+  [switch]$NoThresholds,   # kept for old scripts (baseline.ps1): measure-only is now the default, so this does nothing
+  [switch]$Samples,  # every measured sample is saved as samples.json BY DEFAULT now (needed for the report); this switch is kept for old scripts
+  [switch]$Series,   # samples gzip-compressed (series.json.gz) - used automatically for the soak profile; read with: python hourly.py <result folder>
+  [switch]$NoReport  # do not build LOAD-TEST-REPORT.html at the end
 )
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not (Test-Path (Join-Path $here "data\$UsersFile"))) {
@@ -35,9 +37,10 @@ $env:K6_WEB_DASHBOARD_EXPORT = Join-Path $out 'report.html'
 $env:K6_BROWSER_HEADLESS = 'true'
 
 $k6Args = @('run', '-e', "PROFILE=$Profile", '-e', "TARGET=$Target", '-e', "FLOW=$Flow", '-e', "USERS_FILE=$UsersFile", '-e', "OUT_DIR=$($out -replace '\\','/')", '--summary-export', (Join-Path $out 'summary.json'))
-if ($NoThresholds) { $k6Args += '--no-thresholds' }
-if ($Samples) { $k6Args += @('--out', "json=$(Join-Path $out 'samples.json')") }
-if ($Series) { $k6Args += @('--out', "json=$(Join-Path $out 'series.json.gz')") }
+if (-not $Judge) { $k6Args += '--no-thresholds' }   # measure-only is the default
+# every sample is saved: the report is built from them. Long (soak) runs use the compressed file.
+if ($Series -or $Profile -eq 'soak') { $k6Args += @('--out', "json=$(Join-Path $out 'series.json.gz')") }
+else { $k6Args += @('--out', "json=$(Join-Path $out 'samples.json')") }
 if ($Vus -gt 0) { $k6Args += @('-e', "VUS=$Vus") }
 if ($Duration) { $k6Args += @('-e', "DURATION=$Duration") }
 if ($BigWorkers -gt 0) { $k6Args += @('-e', "BIG_WORKERS=$BigWorkers") }
@@ -50,5 +53,9 @@ try { & $k6 @k6Args main.js; $code = $LASTEXITCODE } finally { Pop-Location }
 # k6 sometimes cannot delete Chrome's temp profile folders (file still locked); remove them now
 Get-ChildItem $env:TEMP -Directory -Filter 'k6browser-data-*' -ErrorAction SilentlyContinue |
   ForEach-Object { try { Remove-Item $_.FullName -Recurse -Force -ErrorAction Stop } catch {} }
-Write-Host "Report: $out\report.html"
+Write-Host "k6 dashboard: $out\report.html"
+if (-not $NoReport) {
+  $py = (Get-Command python -ErrorAction SilentlyContinue).Source
+  if ($py) { & $py (Join-Path $here 'report.py') $out } else { Write-Host 'python not found: run  python report.py <folder>  later to get LOAD-TEST-REPORT.html' }
+}
 exit $code

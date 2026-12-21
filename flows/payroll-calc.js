@@ -55,7 +55,7 @@ export async function payrollCalcFlow(page, env, run) {
   } catch (e) {
     console.warn(`payroll_calc ${run.project} ${run.start}: ${e}`);
   }
-  calcTime.add(Date.now() - start, { project: run.project });
+  calcTime.add(Date.now() - start, { project: run.project, ok: String(ok) });
   calcOk.add(ok);
   check(ok, { 'payroll run re-calculated': (v) => v });
   return ok;

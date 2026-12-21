@@ -50,6 +50,7 @@ async function pickTime(page, day, n, text) {
 
 async function enterDay(page, day, timeIn, timeOut) {
   const start = Date.now();
+  let doneAt = 0;
   let ok = false;
   try {
     ok = (await pickTime(page, day, 1, timeIn)) && (await pickTime(page, day, 2, timeOut));
@@ -79,13 +80,15 @@ async function enterDay(page, day, timeIn, timeOut) {
           try { await page.screenshot({ path: `${__ENV.OUT_DIR}/timecard-entry-${day}-not-saved-${Date.now()}.png`, fullPage: true }); } catch (e) { /* ignore */ }
         }
       }
-      // after the save the week reloads; typing into another day before that is done clears it - wait for it like a user
+      // after the save the week reloads; typing into another day before that is done clears it - wait for it like a user.
+      // The clock stops BEFORE this fixed 3 s wait (21 Dec 2026): it is our pause, not the app's time. Older runs/baseline include it.
+      doneAt = Date.now();
       await page.waitForTimeout(3000);
     }
   } catch (e) {
     console.warn(`timecard entry ${day}: ${e}`);
   }
-  entryTime.add(Date.now() - start, { day });
+  entryTime.add((doneAt || Date.now()) - start, { day, ok: String(ok) });
   entryOk.add(ok, { day });
   check(ok, { [`timecard ${day} saved`]: (v) => v });
   return ok;

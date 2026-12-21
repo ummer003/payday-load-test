@@ -69,7 +69,7 @@ async function calculate(page, item) {
   } catch (e) {
     console.warn(`big-run ${item.project}: calculate: ${e}`);
   }
-  bigStepTime.add(Date.now() - start, tags);
+  bigStepTime.add(Date.now() - start, { ...tags, ok: String(ok) });
   bigStepOk.add(ok, tags);
   check(ok, { [`big run ${item.workers} workers calculated (${kind})`]: (v) => v });
   return ok;
