@@ -13,18 +13,18 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 TIME = {  # metric -> tag(s) that name the step (None = one number for the whole metric)
     "page_load_ms": "page", "search_ms": ("page", "kind"), "report_ms": "report", "banking_tab_ms": "tab",
-    "timecard_copy_ms": None, "timecard_entry_ms": "day", "payroll_calc_ms": None, "lockinv_step_ms": "step",
+    "timecard_copy_ms": None, "timecard_entry_ms": "day", "payroll_calc_ms": None, "lockinv_step_ms": "step", "bank_step_ms": ("step", "workers"),
     "big_step_ms": ("step", "kind", "workers"), "biglock_step_ms": "step",
     "r_calc_ms": ("runs", "kind"), "r_fire_ms": "runs", "r_batch_ms": "runs",
 }
 RATE = {"page_ok": "page", "search_ok": "page", "report_ok": "report", "banking_tab_ok": "tab", "timecard_copy_ok": None,
         "timecard_cleanup_ok": None, "timecard_entry_ok": "day", "timecard_entry_cleanup_ok": None, "payroll_calc_ok": None,
-        "lockinv_step_ok": "step", "lockinv_cycle_ok": None, "big_step_ok": ("step", "kind", "workers"),
+        "lockinv_step_ok": "step", "lockinv_cycle_ok": None, "bank_step_ok": ("step", "workers"), "bank_cycle_ok": None, "big_step_ok": ("step", "kind", "workers"),
         "biglock_step_ok": "step", "biglock_cycle_ok": None, "r_calc_ok": "runs", "r_sync_ok": None}
 # ok-rate metric that belongs to a time metric (same step name) - to show the error share next to the times
 OKOF = {"page_load_ms": "page_ok", "search_ms": "search_ok", "report_ms": "report_ok", "banking_tab_ms": "banking_tab_ok",
         "timecard_copy_ms": "timecard_copy_ok", "timecard_entry_ms": "timecard_entry_ok", "payroll_calc_ms": "payroll_calc_ok",
-        "lockinv_step_ms": "lockinv_step_ok", "big_step_ms": "big_step_ok", "biglock_step_ms": "biglock_step_ok", "r_calc_ms": "r_calc_ok"}
+        "lockinv_step_ms": "lockinv_step_ok", "bank_step_ms": "bank_step_ok", "big_step_ms": "big_step_ok", "biglock_step_ms": "biglock_step_ok", "r_calc_ms": "r_calc_ok"}
 
 
 def tagval(tags, spec):

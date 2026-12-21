@@ -10,6 +10,7 @@ const OFF = [
   ['search', 0],               // off (read-only covers viewing)
   ['admin-browse', 0],         // off: Admin-only list screens; the 2 admin logins are used by the reports users (flow works alone)
   ['banking', 0],              // off: the client makes ONE direct-deposit file a day, test it alone
+  ['banking-build', 0],        // issue payments + build + approve + download + settle on a locked run (uses the run up; test alone)
   ['lock-invoice', 0],         // lock + invoice + void (each pass leaves a Voided run; test alone, not in the soak)
 ];
 export const MIXES = {

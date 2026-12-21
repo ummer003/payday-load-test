@@ -16,6 +16,8 @@ The full seed makes about 1,575 workers and takes about 2 hours (about 4.6 s per
 - One **engagement built by hand** on the screen of that environment: California, Los Angeles, hourly $30, non-union, weekly pay, daily overtime, filing status "Single or Married Filing Separately", hired before the period. Note its id. (Ids of states, counties and filing statuses differ in every database; the seed copies them from this engagement.)
 - Exactly **one active payroll-company employer** whose name starts with "PayDay (employer of record)" (the plan uses this exact start; the seed stops if there is not exactly one), with employer-of-record dates that cover the pay periods. **The employer-of-record START date must be 1 Jan 2026** (set it in the app before seeding). On our test PC it was 20 Dec 2026 at first and timecards before that date could not be priced ("no employer of record for the engagement"), which slowed the reports worker; changing it to 1 Jan 2026 cleared those errors. Check also that it has no end date before the test periods.
 - Project dates: the plan has `"project_dates": {"start": "2026-01-01", "end": "2027-12-31"}`. Every project the seed creates gets these dates (the app does not accept a project without an end date; default 1 Jan 2026 to 31 Dec 2026 if the field is missing). They must cover the worked, copy, entry and lock weeks and the pay date: `--check-plan` says so if not. Project names are like `LT-Proj-0001` and `LT-Big-0175` (at most 14 characters).
+- **Banking set-up (for the banking "Build file" test; the seed does NOT create these, ops must have them):** a bank (ODFI) profile with ACH switched on, and a sender (originator) profile for the "PayDay (employer of record)" employer. On our test PC: bank CITIZENS "QA Test Bank", one sender profile PAYDAY. The seed then adds one payment account (`LT-FUND-001`, test bank numbers) for the LT client, links it as that client's funding account, and creates a few locked runs with direct-deposit workers (step `bank`). It also builds a SECOND 175-worker project (`LT-Big-0175-1`, in the plan `big` entry `projects: 2`) used only for the big banking test: the step `bank` adds a bank account to each of its workers, then calculates and locks its run (about 16 min plus the calculation). The first 175 project stays uncalculated for the B-step test. Tell QA the environment's ACH timing rules (prenote wait, same-day effect, file cut-off time): on our test PC they are in "test timing" (no waits), the real environment may hold payments longer.
+- The load users and **`qa-loadtest-approver`** (Paymaster Admin) exist after the seed's first step: the banking test needs the approver as the second person.
 - An **admin login** that may create users, clients, projects and workers. QA sends it privately.
 - API docs (`/openapi.json` or `/docs`) switched on: the preflight reads them to check the calls.
 - Know how the **login limit** is set (5 sign-ins a minute per account is assumed) and who watches CPU / memory / database during the later load runs.
@@ -45,7 +47,7 @@ python seed/seed_all.py --plan seed/plan.loadenv.canary.json --dry-run
 python seed/seed_all.py --plan seed/plan.loadenv.canary.json --yes
 python seed/seed_all.py --plan seed/plan.loadenv.canary.json --verify              # must end with exit code 0
 ```
-Then look on the screen as `qa-loadtest-4`: the project `LT-Proj-0001`, its 2 workers, their timecards and its run. Tell QA the result. QA runs 1-user checks before the full seed.
+Then look on the screen as `qa-loadtest-4`: the project `LT-Proj-0001`, its 2 workers, their timecards and its run. Also `LT-Proj-0002`: one worker with a bank account and a LOCKED run (for the banking test), and in Banking the funding account `LT load test funding`. Tell QA the result. QA runs 1-user checks before the full seed.
 
 **Full seed (only after QA says go; about 2 hours; keep the window open):**
 ```
@@ -55,13 +57,13 @@ python seed/seed_all.py --plan seed/plan.loadenv.json --yes --only users,runs
 python seed/seed_all.py --plan seed/plan.loadenv.json --verify
 python seed/seed_all.py --plan seed/plan.loadenv.json --yes --only big            # longest part
 python seed/seed_all.py --plan seed/plan.loadenv.json --verify
-python seed/seed_all.py --plan seed/plan.loadenv.json --yes --only lock,files
+python seed/seed_all.py --plan seed/plan.loadenv.json --yes --only lock,bank,files
 python seed/seed_all.py --plan seed/plan.loadenv.json --verify
 ```
 Every `--verify` must end with exit code 0.
 
 ## 5. What to send back to QA (private channel, not email or chat in clear)
-- The files the seed writes: `data/runs.local.json`, `data/timecards.local.json`, `data/lockruns.local.json`, `data/bigprojects.local.json`, and `seed/manifest.loadenv.json` (the log of what exists; also needed for clean-up).
+- The files the seed writes: `data/runs.local.json`, `data/timecards.local.json`, `data/lockruns.local.json`, `data/bigprojects.local.json`, `data/bankruns.local.json` (locked runs for banking), and `seed/manifest.loadenv.json` and `seed/manifest.bank.loadenv.json` (the logs of what exists; also needed for clean-up).
 - The list of load users (`qa-loadtest-4` to `-13` and `qa-loadtest-approver`) and the load password.
 - The frontend address and API address, and the confirmation that the test PC may reach them without a firewall or rate limit in the way.
 - The `--verify` output of each step.

@@ -8,11 +8,12 @@ param(
   [string]$Target = 'local03',
   [int]$Vus = 0,
   [string]$Duration = '',
-  [ValidateSet('read-only', 'admin-browse', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'timecard-entry', 'big-run', 'r-step', 'login-only', 'mixed')][string]$Flow = 'read-only',
+  [ValidateSet('read-only', 'admin-browse', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'banking-build', 'timecard-entry', 'big-run', 'r-step', 'login-only', 'mixed')][string]$Flow = 'read-only',
   [string]$UsersFile = 'users.local.json',
   [int]$BigWorkers = 0,    # flow big-run: only the big project with this many workers (e.g. 175); 0 = all in data\bigprojects.local.json
   [int]$RRuns = 0,         # flow r-step: how many runs to calculate at once (18 = R1, 24 = R2, 32 = R3); 0 = all projects of 25 workers in the data file
   [int]$RSync = 0,         # flow r-step: seconds after the start when all users click (logins must be done by then; default 60)
+  [int]$BankRun = -1,      # flow banking-build: which locked run of data\bankruns.local.json to use (0 = first); each pass uses one up
   [switch]$BigLock,        # flow big-run: lock + invoice + void the big run instead of only calculating (leaves a Voided run + draft invoice per pass: ask first)
   [switch]$Judge,          # OPT-IN pass/fail against config\thresholds.js (exit code 1 on a breach). Default = MEASURE ONLY: every step time is recorded and reported, nothing is judged
   [switch]$NoThresholds,   # kept for old scripts (baseline.ps1): measure-only is now the default, so this does nothing
@@ -46,6 +47,7 @@ if ($Duration) { $k6Args += @('-e', "DURATION=$Duration") }
 if ($BigWorkers -gt 0) { $k6Args += @('-e', "BIG_WORKERS=$BigWorkers") }
 if ($RRuns -gt 0) { $k6Args += @('-e', "R_RUNS=$RRuns") }
 if ($RSync -gt 0) { $k6Args += @('-e', "R_SYNC_S=$RSync") }
+if ($BankRun -ge 0) { $k6Args += @('-e', "BANK_RUN=$BankRun") }
 if ($BigLock) { $k6Args += @('-e', 'BIG_LOCK=1') }
 
 Push-Location $here

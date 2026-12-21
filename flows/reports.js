@@ -55,7 +55,7 @@ async function pickDay(page, label, day) {
   return ok;
 }
 
-async function runOne(page, name, kind, key) {
+export async function runOne(page, name, kind, key) {
   const card = `(//main//*[starts-with(normalize-space(text()), "${name}")])[1]`; // some titles carry a suffix, e.g. "... (payment instruments)"
   if (!(await waitVisible(page, card, 15000))) { console.warn(`report "${name}": not found in the catalogue`); reportOk.add(false, { report: key }); return false; }
   await page.locator(card).click();
@@ -104,6 +104,12 @@ async function runOne(page, name, kind, key) {
   } catch (e) { /* handled by ensureClosed below */ }
   await page.waitForTimeout(800);
   return ok;
+}
+
+export async function ensureOpenReportsPage(page, env) {
+  await page.goto(`${env.baseUrl}/reports`);
+  await waitVisible(page, 'text=Reports Catalogue', 30000);
+  await page.waitForTimeout(2000);
 }
 
 // make sure no dialog is left over before the next report: try Escape, then reload the Reports page.

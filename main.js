@@ -16,13 +16,14 @@ import { searchFlow } from './flows/search.js';
 import { reportsFlow } from './flows/reports.js';
 import { bankingFlow } from './flows/banking.js';
 import { lockInvoiceFlow } from './flows/lock-invoice.js';
+import { bankingBuildFlow } from './flows/banking-build.js';
 import { timecardEntryFlow } from './flows/timecard-entry.js';
 import { bigRunFlow } from './flows/big-run.js';
 import { rStepFlow } from './flows/r-step.js';
 
 const ENV = getEnv();
 const FLOW = __ENV.FLOW || 'read-only';
-const FLOWS = ['read-only', 'admin-browse', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'timecard-entry', 'big-run', 'r-step', 'login-only'];
+const FLOWS = ['read-only', 'admin-browse', 'payroll-calc', 'timecard-copy', 'search', 'reports', 'banking', 'lock-invoice', 'banking-build', 'timecard-entry', 'big-run', 'r-step', 'login-only'];
 const MIXED = FLOW === 'mixed'; // every flow at once, users split by config/mix.js
 if (!MIXED && !FLOWS.includes(FLOW)) throw new Error(`Unknown FLOW "${FLOW}". Use one of: ${FLOWS.join(', ')}, mixed`);
 const PLAN = MIXED ? planFor(__ENV.PROFILE, parseInt(__ENV.VUS || '', 10) || 0) : null;
@@ -37,7 +38,7 @@ const USERS = new SharedArray('users', () => JSON.parse(open(`./data/${__ENV.USE
 // load users (19 Dec 2026). Their users are NOT taken from USERS_FILE: they are the first ADMIN_COUNT entries of
 // data/users.local.json (admin@payday.com, ummer@yopmail.com), read in place (no password is copied to another file).
 // One admin login per user of these flows (never two users on one account: 5 logins a minute per account).
-const ADMIN_FLOWS = ['reports', 'admin-browse'];
+const ADMIN_FLOWS = ['reports', 'admin-browse', 'banking-build'];
 const ADMIN_COUNT = 2;
 const ADMINS = new SharedArray('admins', () => {
   if (!uses(...ADMIN_FLOWS)) return [];
@@ -69,6 +70,20 @@ const LOCKRUNS = new SharedArray('lockruns', () => {
   return d.items;
 });
 
+// data/bankruns.local.json (made by seed/seed_bank.py): locked runs with direct-deposit workers for the banking-build flow.
+// A pass issues the payments of its run for good: -e BANK_RUN=<n> (0 = first) picks the run, so no run is used twice.
+const BANKRUNS = new SharedArray('bankruns', () => {
+  if (!uses('banking-build')) return [];
+  const d = JSON.parse(open('./data/bankruns.local.json'));
+  if (d.target !== ENV.key) throw new Error(`data/bankruns.local.json is for "${d.target}", not "${ENV.key}"`);
+  return d.runs;
+});
+// second login that approves the file (the app refuses the person who built it)
+const APPROVER = new SharedArray('approver', () => {
+  if (!uses('banking-build')) return [];
+  return JSON.parse(open('./data/approver.local.json')).users;
+});
+
 // data/bigprojects.local.json (made by seed/seed_big.py): the big projects and their run paths for the big-run flow.
 // -e BIG_WORKERS=<n> keeps only the projects with n workers (e.g. 175); user k of the flow takes project k (wraps around).
 const BIGRUNS = new SharedArray('bigruns', () => {
@@ -76,7 +91,7 @@ const BIGRUNS = new SharedArray('bigruns', () => {
   const d = JSON.parse(open('./data/bigprojects.local.json'));
   if (d.target !== ENV.key) throw new Error(`data/bigprojects.local.json is for "${d.target}", not "${ENV.key}"`);
   const want = parseInt(__ENV.BIG_WORKERS || '', 10);
-  const runs = want > 0 ? d.runs.filter((r) => r.workers === want) : d.runs;
+  const runs = want > 0 ? d.runs.filter((r) => r.workers === want && !(r.index > 0)) : d.runs; // index > 0 of a B size = the banking project (see seed_bank.py), not for the calculation test
   if (runs.length === 0) throw new Error(`big-run: no project with ${want} workers in data/bigprojects.local.json (seed it with seed/seed_big.py)`);
   return runs;
 });
@@ -117,6 +132,11 @@ async function onePass(page, flow, local, vu) {
   } else if (flow === 'lock-invoice') {
     if (local >= LOCKRUNS.length) console.warn(`${flow} user ${local + 1}: only ${LOCKRUNS.length} periods, sharing period ${(local % LOCKRUNS.length) + 1} (two users on one period will clash)`);
     await lockInvoiceFlow(page, ENV, LOCKRUNS[local % LOCKRUNS.length]);
+  } else if (flow === 'banking-build') {
+    const idx = parseInt(__ENV.BANK_RUN || '', 10);
+    const i = Number.isNaN(idx) ? local : idx;
+    if (i >= BANKRUNS.length) throw new Error(`banking-build: run ${i + 1} wanted but data/bankruns.local.json has ${BANKRUNS.length}`);
+    await bankingBuildFlow(page, ENV, BANKRUNS[i], APPROVER[0], ADMINS[0]);
   } else if (flow === 'big-run') {
     if (local >= BIGRUNS.length) console.warn(`${flow} user ${local + 1}: only ${BIGRUNS.length} big projects, sharing project ${(local % BIGRUNS.length) + 1} (two users on one run will clash)`);
     await bigRunFlow(page, ENV, BIGRUNS[local % BIGRUNS.length]);

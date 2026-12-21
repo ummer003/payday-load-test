@@ -5,6 +5,7 @@ run is simply started again):
   2 runs      seed_runs.py  per-user projects: workers, one worked week, one unlocked run  -> data/runs + timecards files
   3 big       seed_big.py   big projects (B-steps / R-steps): N workers, one run each      -> data/bigprojects.local.json
   4 lock      seed_lock.py  an extra worked week for the lock-invoice runs                  -> data/lockruns.local.json
+  4b bank     seed_bank.py  banking "Build file" flow: funding account + locked runs with direct-deposit workers -> data/bankruns.local.json
   5 files     fixes data/timecards.local.json (copy target week = period start + 7 days, entry week) after step 2
 
   python seed/seed_all.py --plan seed/plan.<env>.json --check-plan      # only read + check the plan, no network, nothing created
@@ -24,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import seed_a as s
 
-STEPS = ["users", "runs", "big", "lock", "files"]
+STEPS = ["users", "runs", "big", "lock", "bank", "files"]
 SEC_PER_WORKER = 4.6  # measured on local03 (README / CLAUDE.md note); other environments will differ
 
 
@@ -74,6 +75,17 @@ def check(plan):
                              ("lock week", d(lkp["start"], "lock.start") if lkp else None, d(lkp["end"], "lock.end") if lkp else None)):
             if a_ is not None and (a_ < pds or b_ > pde):
                 bad.append(f"{name} ({a_}..{b_}) is outside project_dates {pds}..{pde}: the app may refuse timecards or runs there")
+    bk = plan.get("bank")
+    if bk:
+        if bk["first"] <= plan["per_user"]["projects"]:
+            bad.append(f"bank.first ({bk['first']}) must come after the per-user projects (1..{plan['per_user']['projects']}): those already hold the payroll-calc runs")
+        bg = bk.get("big")
+        if bg:
+            have = next((b.get("projects", 1) for b in plan.get("big", []) if b.get("workers") == bg["workers"]), 0)
+            if have < bg.get("index", 1) + 1:
+                bad.append(f"bank.big: {bg['workers']} workers index {bg.get('index', 1)} needs a big entry with projects: {bg.get('index', 1) + 1} (a SECOND project of that size, the first is the calculation test run)")
+        if bk["first"] + bk["runs"] - 1 > plan["projects"]:
+            bad.append(f"bank needs projects up to {bk['first'] + bk['runs'] - 1} but the plan creates only {plan['projects']}")
     if plan["per_user"]["projects"] > plan["users"]["count"]:
         bad.append("per_user.projects is more than users.count: one login per virtual user, never more users than accounts")
     if plan["per_user"]["projects"] > plan["projects"]:
@@ -110,6 +122,7 @@ def commands(plan):
         "runs": [[py, os.path.join(HERE, "seed_runs.py"), "--env", e, "--projects", str(pu["projects"]), "--workers", str(pu["workers"])]],
         "big": [],
         "lock": [],
+        "bank": [],
     }
     for b in plan.get("big", []):
         for i in range(b.get("projects", 1)):
@@ -122,6 +135,13 @@ def commands(plan):
     if lk:
         cmds["lock"].append([py, os.path.join(HERE, "seed_lock.py"), "--env", e, "--projects", str(lk["projects"]), "--workers", str(lk.get("workers", 1)),
                              "--start", lk["start"], "--end", lk["end"], "--pay-date", lk["pay_date"]])
+    bk = plan.get("bank")
+    if bk:
+        cmds["bank"].append([py, os.path.join(HERE, "seed_bank.py"), "--env", e, "--runs", str(bk["runs"]), "--first", str(bk["first"]),
+                             "--employer", plan.get("employer", "PayDay")])
+        bg = bk.get("big")
+        if bg:  # banking on a big project: its own (second) project of that size, bank accounts first, then calculate + lock
+            cmds["bank"].append([py, os.path.join(HERE, "seed_bank.py"), "--env", e, "--steps", "big", "--big", str(bg["workers"]), "--big-index", str(bg.get("index", 1))])
     return cmds
 
 
