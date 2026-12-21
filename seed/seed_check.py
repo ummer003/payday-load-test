@@ -123,8 +123,10 @@ def body_info(spec, op):
     return set(sch.get("properties", {})), set(sch.get("required", [])), sch.get("additionalProperties") is False
 
 
-def check_contract(rep, spec):
+def check_contract(rep, spec, open_end=False):
     for method, path, sent, _ in CONTRACT:
+        if open_end and path == "/projects":
+            sent = sent - {"end_date"}  # open-ended projects: end_date is not sent
         op = find_op(spec, method, path)
         if op is None:
             rep.add("FAIL", f"{method} {path}", "not in the app's API description: the seed would fail here")
@@ -197,7 +199,7 @@ def preflight(plan, check_plan):
                 "only the canary run can prove them")
     else:
         rep.add("PASS", "API description", f"read from {url} ({len(spec['paths'])} addresses)")
-        check_contract(rep, spec)
+        check_contract(rep, spec, open_end=("end" in (plan.get("project_dates") or {}) and not plan["project_dates"]["end"]))
     api = s.Api(base)
     try:
         api.login(admin["email"], admin["password"])

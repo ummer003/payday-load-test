@@ -25,6 +25,8 @@ def main():
     ap.add_argument("--index", type=int, default=0, help="2nd, 3rd ... project of the SAME size: own names, e-mails and SSNs. 0 = the first one (LT-Big-0175). How many fit depends on the size (SSN group digits), see seed_all.py")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--calculate", action="store_true")
+    ap.add_argument("--project-start", default=s.PROJECT_START, help="start date of the project (YYYY-MM-DD)")
+    ap.add_argument("--project-end", default=s.PROJECT_END, help="end date of the project (YYYY-MM-DD), or none = open-ended")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     m = s.load_manifest(a.env)
@@ -50,7 +52,7 @@ def main():
     if rec is None:
         client = m["clients"][0]
         p = api.call("POST", "/projects", json={"project_name": pname, "client_id": client["id"],
-                                                "start_date": "2026-01-01", "end_date": "2026-12-31"})
+                                                **s.project_dates(a.project_start, a.project_end)})
         rec = {"project_id": p["id"], "project": pname, "client_id": client["id"], "workers": [], "engagements": [], "roles_set": False}
         m["big"].append(rec)  # written at once: a stop before the roles call must not lose the project (its name would be refused again)
         s.save_manifest(m)

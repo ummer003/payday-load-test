@@ -61,6 +61,19 @@ def check(plan):
     copy_week = ps + timedelta(days=7)
     if ew in (ps, copy_week):
         bad.append("entry_week must differ from the worked week and from the copy week (period start + 7 days)")
+    pd = plan.get("project_dates")
+    if pd is not None:
+        pds = d(pd.get("start", s.PROJECT_START), "project_dates.start")
+        open_end = "end" in pd and not pd["end"]  # "end": null = open-ended project, nothing to compare
+        pde = date.max if open_end else d(pd.get("end", s.PROJECT_END), "project_dates.end")
+        if pde <= pds:
+            bad.append("project_dates.end must be after project_dates.start")
+        lkp = plan.get("lock") or {}
+        for name, a_, b_ in (("worked week", ps, pe), ("copy week", copy_week, copy_week + timedelta(days=6)),
+                             ("entry week", ew, ew + timedelta(days=6)), ("pay date", pay, pay),
+                             ("lock week", d(lkp["start"], "lock.start") if lkp else None, d(lkp["end"], "lock.end") if lkp else None)):
+            if a_ is not None and (a_ < pds or b_ > pde):
+                bad.append(f"{name} ({a_}..{b_}) is outside project_dates {pds}..{pde}: the app may refuse timecards or runs there")
     if plan["per_user"]["projects"] > plan["users"]["count"]:
         bad.append("per_user.projects is more than users.count: one login per virtual user, never more users than accounts")
     if plan["per_user"]["projects"] > plan["projects"]:
@@ -88,10 +101,12 @@ def check(plan):
 
 def commands(plan):
     py, e = sys.executable, plan["env"]
+    pd = plan.get("project_dates") or {}
+    pdargs = (["--project-start", pd["start"]] if pd.get("start") else []) + (["--project-end", pd["end"] or "none"] if "end" in pd else [])
     u, pu = plan["users"], plan["per_user"]
     cmds = {
         "users": [[py, os.path.join(HERE, "seed_a.py"), "--env", e, "--users", str(u["count"]), "--first", str(u.get("first", 4)),
-                   "--projects", str(plan["projects"]), "--clients", str(plan.get("clients", 1)), "--employer", plan.get("employer", "PayDay")]],
+                   "--projects", str(plan["projects"]), "--clients", str(plan.get("clients", 1)), "--employer", plan.get("employer", "PayDay")] + pdargs],
         "runs": [[py, os.path.join(HERE, "seed_runs.py"), "--env", e, "--projects", str(pu["projects"]), "--workers", str(pu["workers"])]],
         "big": [],
         "lock": [],
@@ -99,6 +114,7 @@ def commands(plan):
     for b in plan.get("big", []):
         for i in range(b.get("projects", 1)):
             c = [py, os.path.join(HERE, "seed_big.py"), "--env", e, "--workers", str(b["workers"]), "--index", str(i)]
+            c += pdargs
             if b.get("calculate"):
                 c.append("--calculate")
             cmds["big"].append(c)

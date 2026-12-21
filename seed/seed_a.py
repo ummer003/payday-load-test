@@ -25,6 +25,15 @@ if os.path.exists(_ENVS_FILE):
     for _name, _cfg in json.load(open(_ENVS_FILE, encoding="utf-8")).get("envs", {}).items():
         APIS[_name] = _cfg["api"]
 TAG = "LT-"
+def project_dates(start, end):
+    """Dates sent when a project is created. end 'none' / 'open' / '' = OPEN-ENDED: no end_date is sent at all."""
+    d = {"start_date": start}
+    if str(end or "").strip().lower() not in ("", "none", "open", "null"):
+        d["end_date"] = end
+    return d
+
+
+PROJECT_START, PROJECT_END = "2026-01-01", "2026-12-31"  # default project dates; plan "project_dates" / --project-start / --project-end override
 
 
 def template_path(env):
@@ -151,6 +160,8 @@ def main():
     ap.add_argument("--projects", type=int, default=0, help="tagged projects wanted IN TOTAL (LT-Proj-0001 ...); only the missing ones are created")
     ap.add_argument("--clients", type=int, default=1, help="clients the projects are spread over")
     ap.add_argument("--employer", default="PayDay", help="legal name start of the employer of record the clients get")
+    ap.add_argument("--project-start", default=PROJECT_START, help="start date of the projects created (YYYY-MM-DD)")
+    ap.add_argument("--project-end", default=PROJECT_END, help="end date of the projects created (YYYY-MM-DD), or none = open-ended (no end date sent)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     if a.env not in APIS:
@@ -215,7 +226,7 @@ def main():
                 cl = clients[(k - 1) % len(clients)]
                 p = api.call("POST", "/projects", json={
                     "project_name": f"{TAG}Proj-{k:04d}", "client_id": cl["id"],
-                    "start_date": "2026-01-01", "end_date": "2026-12-31"})
+                    **project_dates(a.project_start, a.project_end)})
                 api.call("PUT", f"/projects/{p['id']}/access/roles", json={"roles": ["PAYMASTER", "PAYMASTER_ADMIN"]})
                 m["projects"].append({"id": p["id"], "name": p["project_name"], "client_id": cl["id"]})
                 if k % 10 == 0:
