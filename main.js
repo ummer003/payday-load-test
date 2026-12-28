@@ -177,7 +177,7 @@ async function userSession(flow, vu, local) {
       console.warn(`${flow} user ${local + 1}: only ${ADMINS.length} admin logins - sharing "${user.email}" (more than 5 logins a minute on one account are blocked)`);
     }
   } else {
-    user = USERS[vu % USERS.length];
+    user = USERS[(vu + (parseInt(__ENV.USER_OFFSET || '0', 10) || 0)) % USERS.length]; // USER_OFFSET: a 2nd k6 process at the same time takes other logins
     if (vu >= USERS.length) {
       console.warn(`VU ${vu + 1}: only ${USERS.length} logins in the users file - sharing "${user.email}" (more than 5 logins a minute on one account are blocked)`);
     }
@@ -196,6 +196,10 @@ async function userSession(flow, vu, local) {
       }
       if (!single && PASS_PAUSE_S > 0) await page.waitForTimeout((PASS_PAUSE_S * 0.5 + Math.random() * PASS_PAUSE_S) * 1000); // a real person pauses between jobs
     } while (!single && exec.scenario.progress < 0.98);
+    // 23 Dec 2026: the loop stops at 98 % of the scenario time. Returning here made k6 start a NEW iteration (= a new login) every
+    // ~12 s until the scenario really ended; in the 1 h trial that gave 429 "Too many requests" at the end, and an 8 h soak would
+    // have had ~10 minutes of it. Stay signed in and idle until the scenario is over.
+    if (!single) { while (exec.scenario.progress < 0.999) await page.waitForTimeout(2000); }
   } finally {
     try { await page.close(); await context.close(); } catch (e) { /* ignore */ }
   }

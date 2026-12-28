@@ -81,9 +81,12 @@ def main():
         pid = rec["project_id"]
         runs.append({"project": rec["project"], "start": str(PERIOD_START), "end": str(PERIOD_END), "pay_date": str(PAY_DATE),
                      "path": f"/projects/{pid}/payroll/runs/{rec['run_id']}"})
-        items.append({"project": rec["project"], "worker": rec["workers"][0]["name"], "entry_week_start": ENTRY_WEEK,
+        # the SECOND worker: the lock step (seed_lock.py) fills the week before the entry week for the FIRST worker, and the app then
+        # shows that week's days in the entry week (found 22 Dec 2026), so the entry/copy flows would find a "filled" week
+        w = 1 if len(rec["workers"]) > 1 else 0
+        items.append({"project": rec["project"], "worker": rec["workers"][w]["name"], "entry_week_start": ENTRY_WEEK,
                       "week_start": str(PERIOD_START), "week_label": "06 Dec - 12 Dec 2026",
-                      "path": f"/projects/{pid}/engagements/{rec['engagements'][0]['id']}"})
+                      "path": f"/projects/{pid}/engagements/{rec['engagements'][w]['id']}"})
     json.dump({"target": a.env, "client": "LT seed", "runs": runs}, open(os.path.join(ROOT, "data", "runs.local.json"), "w"), indent=1)
     json.dump({"target": a.env, "client": "LT seed", "items": items}, open(os.path.join(ROOT, "data", "timecards.local.json"), "w"), indent=1)
     print(f"done in {time.time() - t0:.0f} s: {len(runs)} runs, {len(items)} timecard targets written to data/")

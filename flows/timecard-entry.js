@@ -9,6 +9,9 @@ import { goToWeek, deleteCopiedDays } from './timecard-copy.js';
 // Steps follow pw/pages/timecard.py (enter_time, save) and timecard_week.py (delete_day).
 // Entry weeks come from data/timecards.local.json (`entry_week_start`), a different week from the copy flow's.
 export const entryTime = new Trend('timecard_entry_ms', true);
+// the SAVE alone: from the click on the save icon until the saved message / non-zero hours is seen (22 Dec 2026: the whole-entry time above also
+// holds the time-field picking, which retries up to 3 x 8 s when the first click does not open the list = robot delay, not app time)
+export const saveTime = new Trend('timecard_save_ms', true);
 export const entryOk = new Rate('timecard_entry_ok');
 export const entryCleanOk = new Rate('timecard_entry_cleanup_ok');
 
@@ -53,10 +56,17 @@ async function enterDay(page, day, timeIn, timeOut) {
   let doneAt = 0;
   let ok = false;
   try {
-    ok = (await pickTime(page, day, 1, timeIn)) && (await pickTime(page, day, 2, timeOut));
+    const T = (m) => { if (__ENV.DEBUG_SHOTS) console.log(`entry ${day} +${Date.now() - start} ms: ${m}`); };
+    ok = (await pickTime(page, day, 1, timeIn));
+    T('time in picked');
+    ok = ok && (await pickTime(page, day, 2, timeOut));
+    T('time out picked');
     if (ok) {
       // the save icon is the 2nd icon of the row's action cell
+      T('before save click');
+      const tSave = Date.now();
       await page.locator(`xpath=(${rowXp(day)}/td[last()]//button)[2]`).click();
+      T('save clicked');
       // Saved = the "Timecard entries saved successfully" message was seen, OR the row's TOTAL HOURS box turned non-zero.
       // (The message shows for only a few seconds; the polling can miss it on a busy PC - 11 Dec: the screenshot showed the
       // day saved with 8.5 h while the message had not been caught.) Up to 60 s: a busy server can be slow to save.
@@ -69,7 +79,7 @@ async function enterDay(page, day, timeIn, timeOut) {
           const box = cells.length > 2 ? cells[cells.length - 2].querySelector('input') : null;
           return { msg, hours: box ? parseFloat(box.value) || 0 : 0 };
         }, day);
-        if (state.msg || state.hours > 0) { ok = true; break; }
+        if (state.msg || state.hours > 0) { ok = true; saveTime.add(Date.now() - tSave, { day }); T(`saved seen (message ${state.msg}, hours ${state.hours})`); break; }
         await page.waitForTimeout(500);
       }
       if (!ok) {
@@ -112,6 +122,8 @@ export async function timecardEntryFlow(page, env, item) {
   await page.waitForTimeout(3000);
   if (!(await goToWeek(page, week))) { console.warn(`timecard entry ${item.worker}: could not reach week ${week}`); return notTried(); }
 
+  if (__ENV.DEBUG_SHOTS) console.log('filled inputs: ' + JSON.stringify(await page.evaluate(() => Array.from(document.querySelectorAll('table tbody input[placeholder="HH:MM AM/PM"]')).filter((i) => i.value && i.value.trim() !== '').map((i) => [Array.from(document.querySelectorAll('table')).indexOf(i.closest('table')), (i.closest('tr') || {}).innerText ? i.closest('tr').innerText.replace(/\s+/g, ' ').slice(0, 40) : '', i.value]))));
+  if (__ENV.OUT_DIR && __ENV.DEBUG_SHOTS) { try { await page.screenshot({ path: `${__ENV.OUT_DIR}/timecard-entry-before-${Date.now()}.png`, fullPage: true }); } catch (e) { /* ignore */ } }
   // the week must be empty before we start, otherwise we would delete somebody's days
   const before = await page.evaluate(() => Array.from(document.querySelectorAll('table tbody input[placeholder="HH:MM AM/PM"]')).filter((i) => i.value && i.value.trim() !== '').length);
   if (before > 0 && __ENV.CLEANUP_FIRST) {
@@ -121,7 +133,18 @@ export async function timecardEntryFlow(page, env, item) {
     console.warn(`timecard entry ${item.worker} ${week}: CLEANUP_FIRST deleted ${total} leftover day(s)`);
     return false;
   }
-  if (before > 0) { console.warn(`timecard entry ${item.worker} ${week}: week already has ${before} filled day(s) - not entering`); return notTried(); }
+  if (before > 0) {
+    // SELF-HEAL (23 Dec 2026): the entry weeks are load-test only. Leftover days come from an earlier pass whose cleanup did not finish
+    // (that pass already recorded its own failure). Delete them and go on, so one leftover does not fail every later pass of a long soak.
+    // If the week is still not empty after the delete, give up for this pass (failed sample, as before).
+    let total = 0;
+    for (let i = 0; i < 4; i++) { const n = await deleteCopiedDays(page); total += n; if (n === 0) break; }
+    await page.reload(); await page.waitForTimeout(3000);
+    if (!(await goToWeek(page, week))) { console.warn(`timecard entry ${item.worker}: could not reach week ${week} after self-heal`); return notTried(); }
+    const left = await page.evaluate(() => Array.from(document.querySelectorAll('table tbody input[placeholder="HH:MM AM/PM"]')).filter((i) => i.value && i.value.trim() !== '').length);
+    console.warn(`timecard entry ${item.worker} ${week}: SELF-HEAL found ${before} leftover day(s), deleted ${total}, ${left} left`);
+    if (left > 0) return notTried();
+  }
 
   let allOk = true;
   for (const [day, tin, tout] of DAYS) {

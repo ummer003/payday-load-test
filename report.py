@@ -13,7 +13,7 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 TIME = {  # metric -> tag(s) that name the step (None = one number for the whole metric)
     "page_load_ms": "page", "search_ms": ("page", "kind"), "report_ms": "report", "banking_tab_ms": "tab",
-    "timecard_copy_ms": None, "timecard_entry_ms": "day", "payroll_calc_ms": None, "lockinv_step_ms": "step", "bank_step_ms": ("step", "workers"),
+    "timecard_copy_ms": None, "timecard_entry_ms": "day", "timecard_save_ms": "day", "payroll_calc_ms": None, "lockinv_step_ms": "step", "bank_step_ms": ("step", "workers"),
     "big_step_ms": ("step", "kind", "workers"), "biglock_step_ms": "step",
     "r_calc_ms": ("runs", "kind"), "r_fire_ms": "runs", "r_batch_ms": "runs",
 }
@@ -23,7 +23,7 @@ RATE = {"page_ok": "page", "search_ok": "page", "report_ok": "report", "banking_
         "biglock_step_ok": "step", "biglock_cycle_ok": None, "r_calc_ok": "runs", "r_sync_ok": None}
 # ok-rate metric that belongs to a time metric (same step name) - to show the error share next to the times
 OKOF = {"page_load_ms": "page_ok", "search_ms": "search_ok", "report_ms": "report_ok", "banking_tab_ms": "banking_tab_ok",
-        "timecard_copy_ms": "timecard_copy_ok", "timecard_entry_ms": "timecard_entry_ok", "payroll_calc_ms": "payroll_calc_ok",
+        "timecard_copy_ms": "timecard_copy_ok", "timecard_entry_ms": "timecard_entry_ok", "timecard_save_ms": "timecard_entry_ok", "payroll_calc_ms": "payroll_calc_ok",
         "lockinv_step_ms": "lockinv_step_ok", "bank_step_ms": "bank_step_ok", "big_step_ms": "big_step_ok", "biglock_step_ms": "biglock_step_ok", "r_calc_ms": "r_calc_ok"}
 
 
@@ -233,13 +233,21 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("folders", nargs="*")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--env", default="", help="with --all: only result folders of this target (folder name ends with -<env>, e.g. loadenv)")
+    ap.add_argument("--exclude", default="", help="comma-separated folder names (or parts of them) to leave out, e.g. the failed first attempts")
     ap.add_argument("--out", default="")
     ap.add_argument("--title", default="PayDay load test report")
+    ap.add_argument("--notes", default="", help="text file whose content pre-fills the 'Notes for dev and ops' box (findings, ops server numbers)")
     a = ap.parse_args()
+    notes_text = open(a.notes, encoding='utf-8').read() if a.notes else ''
     folders = list(a.folders)
     if a.all:
         folders += sorted(os.path.dirname(p) for p in glob.glob(os.path.join(HERE, "results", "*", "samples.json")) +
                           glob.glob(os.path.join(HERE, "results", "*", "series.json.gz")))
+        if a.env:
+            folders = [f for f in folders if os.path.basename(f).endswith("-" + a.env)]
+        skip = [x for x in a.exclude.split(",") if x]
+        folders = [f for f in folders if not any(x in os.path.basename(f) for x in skip)]
     if not folders:
         sys.exit("give at least one result folder, or --all")
     runs = [r for r in (load_run(f) for f in folders) if r]
@@ -266,7 +274,7 @@ def main():
         h.append(run_section(r, ref, i + 1))
     h.append("<h2>Notes for dev and ops</h2><div class='note'>Type findings here before sending (this box is not saved by the page; copy the text out). "
              "Server numbers for the same time window (CPU %, memory, DB connections) come from the dev / ops monitor, not from this test.</div>"
-             "<textarea placeholder='Dev: slow or failing steps ...&#10;Ops: server CPU / memory / DB for each run ...'></textarea>")
+             "<textarea rows='30' placeholder='Dev: slow or failing steps ...&#10;Ops: server CPU / memory / DB for each run ...'>" + e(notes_text) + "</textarea>")
     h.append("</body></html>")
     open(out, "w", encoding="utf-8").write("\n".join(h))
     print(f"Report: {out}")

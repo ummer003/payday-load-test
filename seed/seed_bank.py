@@ -76,6 +76,26 @@ def funding(api, m, a):
         return
     api.call("PUT", f"/banking/ach/originator-profiles/{prof['id']}/client-funding", json={"client_id": client_id, "funding_account_id": acct["id"]})
     print("  client funding set")
+    stock(api, acct["id"], a)
+
+
+def stock(api, account_id, a):
+    """Issue payments needs verified check stock on the disbursement account (app answer NO_CHECK_STOCK, found 22 Dec 2026 on loadenv).
+    A lot of laser checks is received by the admin and VERIFIED BY A SECOND PERSON: the approver login (data/approver.local.json)."""
+    lots = api.call("GET", f"/check-printing/accounts/{account_id}/stock-lots") or []
+    if any(x.get("verified_at") for x in lots):
+        print("  check stock already verified")
+        return
+    if a.dry_run:
+        print("  would receive + verify a lot of check stock")
+        return
+    lot = next((x for x in lots if not x.get("verified_at")), None) or api.call(
+        "POST", f"/check-printing/accounts/{account_id}/stock-lots", json={"first_serial": 900001, "last_serial": 900100})
+    ap = json.load(open(os.path.join(s.ROOT, "data", "approver.local.json"), encoding="utf-8"))["users"][0]
+    api2 = s.Api(api.base)
+    api2.login(ap["email"], ap["password"])
+    api2.call("POST", f"/check-printing/stock-lots/{lot['id']}/verify", json={"first_seen": lot["first_serial"], "last_seen": lot["last_serial"]})
+    print("  check stock received and verified (second person: approver)")
 
 
 def runs(api, m, a):

@@ -98,9 +98,19 @@ export async function bankingBuildFlow(page, env, item, approver, adminUser) {
     await page.locator(opt).first().click();
     if (!(await waitEnabled(page, btn('Issue payments'), 15000))) return false;
     await page.locator(btn('Issue payments')).first().click();
+    if (DEBUG) {
+      await page.waitForTimeout(2500);
+      console.log('after Issue click: ' + JSON.stringify(await page.evaluate(() => ({ dialogs: Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).map((d) => d.innerText.slice(0, 300)), toasts: Array.from(document.querySelectorAll('[role="status"],[role="alert"],.Toastify')).map((d) => d.innerText.slice(0, 200)) }))));
+      if (__ENV.OUT_DIR) { try { await page.screenshot({ path: `${__ENV.OUT_DIR}/bank-after-issue-click.png`, fullPage: true }); } catch (e) { /* ignore */ } }
+    }
     // a confirmation dialog (Cancel / Issue) opens
     const conf = '//*[@role="dialog" or @role="alertdialog"]//button[normalize-space(.)="Issue"]';
     if (await waitVisible(page, conf, 10000)) await page.locator(conf).first().click();
+    if (DEBUG) {
+      await page.waitForTimeout(4000);
+      console.log('after confirm: ' + JSON.stringify(await page.evaluate(() => ({ dialogs: Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).map((d) => d.innerText.slice(0, 300)), body: document.body.innerText.replace(/\s+/g, ' ').slice(0, 1800) }))));
+      if (__ENV.OUT_DIR) { try { await page.screenshot({ path: `${__ENV.OUT_DIR}/bank-after-confirm.png`, fullPage: true }); } catch (e) { /* ignore */ } }
+    }
     // done when the button is disabled again / gone, or the screen says the payments are issued
     const until = Date.now() + 90000;
     while (Date.now() < until) {
@@ -139,7 +149,10 @@ export async function bankingBuildFlow(page, env, item, approver, adminUser) {
       await p2.locator(btn('Direct deposits')).first().click();
       if (!(await waitVisible(p2, btnHas('Held payments'), 15000))) return false;
       await p2.locator(btnHas('Held payments')).first().click();
-      if (!(await waitVisible(p2, btn('Release'), 20000))) return false; // no held payment at all: nothing to release
+      if (!(await waitVisible(p2, btn('Release'), 20000))) { // no held payment at all: the fraud screen let it through (the rules differ per environment)
+        console.warn('banking-build release: no held payment found, nothing to release (not an error: the screen did not hold it)');
+        return true;
+      }
       const clickOne = () => p2.evaluate((tok) => {
         const btns = Array.from(document.querySelectorAll('button')).filter((b) => (b.textContent || '').trim() === 'Release');
         for (const b of btns) {
