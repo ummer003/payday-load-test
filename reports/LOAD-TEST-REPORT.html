@@ -1,0 +1,207 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>PayDay load test report</title><style>body{font:14px/1.45 Segoe UI,Arial,sans-serif;margin:24px;color:#1b2430;max-width:1250px}
+h1{margin:0 0 4px}h2{margin-top:34px;border-bottom:2px solid #1f4e79;padding-bottom:4px;color:#1f4e79}h3{margin:22px 0 6px}
+table{border-collapse:collapse;margin:8px 0 14px;font-size:13px}th,td{border:1px solid #cfd6df;padding:4px 9px;text-align:right}
+th{background:#eaf0f7}td.l,th.l{text-align:left}tr:hover td{background:#f6f9fc}.muted{color:#6b7684}
+.bar{display:inline-block;height:10px;background:#2f7fc1;vertical-align:middle;min-width:1px}.slow td{background:#fff6e0}
+.note{background:#f3f6fa;border-left:4px solid #1f4e79;padding:8px 12px;margin:10px 0}.err{color:#b00020;font-weight:600}
+textarea{width:100%;height:110px;font:13px Consolas,monospace}</style></head><body>
+<h1>PayDay load test report</h1><p class='muted'>Built 2026-12-21 16:32 | 11 run(s) | 54 timed samples</p>
+<div class='note'><b>Measure only.</b> Every number below is a time that was taken in the run. Nothing is marked pass or fail. The 'old limit' column is the earlier expected time from config/thresholds.js, shown for reference only. All times in seconds; p95 = 95 % of the samples were faster than this. Step times use successful attempts only; a failed attempt (timeout, error page) is listed in its own column so it does not inflate the times.</div>
+<h2>Runs</h2><table><tr><th>#</th><th class='l'>Folder</th><th>Date</th><th class='l'>Flow</th><th>Profile</th><th>Users</th><th>Length min</th></tr>
+<tr><td>1</td><td class='l'>20261221-153139-read-only-check-local03</td><td>2026-12-21 15:31</td><td class='l'>read-only</td><td>check</td><td>1</td><td>0</td></tr>
+<tr><td>2</td><td class='l'>20261221-153526-read-only-check-local03</td><td>2026-12-21 15:35</td><td class='l'>read-only</td><td>check</td><td>1</td><td>1</td></tr>
+<tr><td>3</td><td class='l'>20261221-154648-admin-browse-check-local03</td><td>2026-12-21 15:46</td><td class='l'>admin-browse</td><td>check</td><td>1</td><td>1</td></tr>
+<tr><td>4</td><td class='l'>20261221-154846-search-check-local03</td><td>2026-12-21 15:48</td><td class='l'>search</td><td>check</td><td>1</td><td>1</td></tr>
+<tr><td>5</td><td class='l'>20261221-155037-reports-check-local03</td><td>2026-12-21 15:50</td><td class='l'>reports</td><td>check</td><td>1</td><td>4</td></tr>
+<tr><td>6</td><td class='l'>20261221-155603-payroll-calc-check-local03</td><td>2026-12-21 15:56</td><td class='l'>payroll-calc</td><td>check</td><td>1</td><td>0</td></tr>
+<tr><td>7</td><td class='l'>20261221-155732-timecard-copy-check-local03</td><td>2026-12-21 15:57</td><td class='l'>timecard-copy</td><td>check</td><td>1</td><td>2</td></tr>
+<tr><td>8</td><td class='l'>20261221-160105-timecard-entry-check-local03</td><td>2026-12-21 16:01</td><td class='l'>timecard-entry</td><td>check</td><td>1</td><td>4</td></tr>
+<tr><td>9</td><td class='l'>20261221-161320-lock-invoice-check-local03</td><td>2026-12-21 16:13</td><td class='l'>lock-invoice</td><td>check</td><td>1</td><td>1</td></tr>
+<tr><td>10</td><td class='l'>20261221-162447-lock-invoice-check-local03</td><td>2026-12-21 16:24</td><td class='l'>lock-invoice</td><td>check</td><td>1</td><td>1</td></tr>
+<tr><td>11</td><td class='l'>20261221-162708-search-check-local03</td><td>2026-12-21 16:27</td><td class='l'>search</td><td>check</td><td>1</td><td>1</td></tr>
+</table>
+<h2>Slowest steps (top 10 by p95)</h2><table><tr><th>Run</th><th class='l'>Step</th><th>n</th><th>median s</th><th>p95 s</th><th>max s</th></tr>
+<tr><td>#5</td><td class='l'>report_ms | margin</td><td>1</td><td>71.33</td><td>71.33</td><td>71.33</td></tr>
+<tr><td>#8</td><td class='l'>timecard_entry_ms | TUE</td><td>1</td><td>62.18</td><td>62.18</td><td>62.18</td></tr>
+<tr><td>#10</td><td class='l'>lockinv_step_ms | create_run</td><td>1</td><td>19.35</td><td>19.35</td><td>19.35</td></tr>
+<tr><td>#5</td><td class='l'>page_load_ms | login</td><td>1</td><td>12.92</td><td>12.92</td><td>12.92</td></tr>
+<tr><td>#10</td><td class='l'>lockinv_step_ms | open_payroll</td><td>1</td><td>12.17</td><td>12.17</td><td>12.17</td></tr>
+<tr><td>#10</td><td class='l'>page_load_ms | login</td><td>1</td><td>11.83</td><td>11.83</td><td>11.83</td></tr>
+<tr><td>#9</td><td class='l'>page_load_ms | login</td><td>1</td><td>11.70</td><td>11.70</td><td>11.70</td></tr>
+<tr><td>#2</td><td class='l'>page_load_ms | login</td><td>1</td><td>11.31</td><td>11.31</td><td>11.31</td></tr>
+<tr><td>#8</td><td class='l'>page_load_ms | login</td><td>1</td><td>11.30</td><td>11.30</td><td>11.30</td></tr>
+<tr><td>#11</td><td class='l'>page_load_ms | login</td><td>1</td><td>10.26</td><td>10.26</td><td>10.26</td></tr>
+</table>
+<h2>Comparison of runs (median / p95 in seconds)</h2><table><tr><th class='l'>Step</th>
+<th>#1<br><span class='muted'>read-only 1u</span></th>
+<th>#2<br><span class='muted'>read-only 1u</span></th>
+<th>#3<br><span class='muted'>admin-browse 1u</span></th>
+<th>#4<br><span class='muted'>search 1u</span></th>
+<th>#5<br><span class='muted'>reports 1u</span></th>
+<th>#6<br><span class='muted'>payroll-calc 1u</span></th>
+<th>#7<br><span class='muted'>timecard-copy 1u</span></th>
+<th>#8<br><span class='muted'>timecard-entry 1u</span></th>
+<th>#9<br><span class='muted'>lock-invoice 1u</span></th>
+<th>#10<br><span class='muted'>lock-invoice 1u</span></th>
+<th>#11<br><span class='muted'>search 1u</span></th>
+<th>p95 last vs first</th></tr>
+<tr><td class='l'>lockinv_step_ms | calculate</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>6.30 / 6.30</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>lockinv_step_ms | create_run</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>19.35 / 19.35</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>lockinv_step_ms | invoice</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>1.21 / 1.21</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>lockinv_step_ms | lock</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>3.62 / 3.62</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>lockinv_step_ms | open_payroll</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>12.17 / 12.17</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>lockinv_step_ms | open_run</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0.22 / 0.22</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>lockinv_step_ms | void</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>3.50 / 3.50</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | clients</td><td>-</td><td>-</td><td>6.26 / 6.26</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>2.48 / 2.48</td><td>0.4x</td></tr>
+<tr><td class='l'>page_load_ms | dashboard</td><td>-</td><td>-</td><td>2.92 / 2.92</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | employees</td><td>-</td><td>-</td><td>4.17 / 4.17</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>3.88 / 3.88</td><td>0.9x</td></tr>
+<tr><td class='l'>page_load_ms | login</td><td>-</td><td>11.31 / 11.31</td><td>9.52 / 9.52</td><td>10.01 / 10.01</td><td>12.92 / 12.92</td><td>9.22 / 9.22</td><td>9.97 / 9.97</td><td>11.30 / 11.30</td><td>11.70 / 11.70</td><td>11.83 / 11.83</td><td>10.26 / 10.26</td><td>0.9x</td></tr>
+<tr><td class='l'>page_load_ms | payroll</td><td>-</td><td>-</td><td>6.43 / 6.43</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | payroll_run</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>2.94 / 2.94</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | proj_budget</td><td>-</td><td>2.80 / 2.80</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | proj_employees</td><td>-</td><td>3.05 / 3.05</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | proj_home</td><td>-</td><td>2.91 / 2.91</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | proj_paymaster</td><td>-</td><td>2.62 / 2.62</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | proj_payments</td><td>-</td><td>2.92 / 2.92</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | proj_payroll</td><td>-</td><td>2.76 / 2.76</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | projects</td><td>-</td><td>7.53 / 7.53</td><td>2.22 / 2.22</td><td>7.54 / 7.54</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>2.19 / 2.19</td><td>0.3x</td></tr>
+<tr><td class='l'>page_load_ms | reports</td><td>-</td><td>-</td><td>3.96 / 3.96</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | reports_page</td><td>-</td><td>-</td><td>-</td><td>-</td><td>7.08 / 7.08</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>page_load_ms | timecard_page</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>4.39 / 4.39</td><td>5.47 / 5.47</td><td>-</td><td>-</td><td>-</td><td>1.2x</td></tr>
+<tr><td class='l'>payroll_calc_ms</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>6.31 / 6.31</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>report_ms | check-register</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0.74 / 0.74</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>report_ms | gl-journal</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0.77 / 0.77</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>report_ms | invoice-register</td><td>-</td><td>-</td><td>-</td><td>-</td><td>3.87 / 3.87</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>report_ms | margin</td><td>-</td><td>-</td><td>-</td><td>-</td><td>71.33 / 71.33</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>report_ms | outstanding-checks</td><td>-</td><td>-</td><td>-</td><td>-</td><td>4.33 / 4.33</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>search_ms | clients/match</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0.26 / 0.26</td><td>-</td></tr>
+<tr><td class='l'>search_ms | clients/nomatch</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0.27 / 0.27</td><td>-</td></tr>
+<tr><td class='l'>search_ms | employees/match</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0.27 / 0.27</td><td>-</td></tr>
+<tr><td class='l'>search_ms | employees/nomatch</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0.26 / 0.26</td><td>-</td></tr>
+<tr><td class='l'>search_ms | projects/match</td><td>-</td><td>-</td><td>-</td><td>0.27 / 0.27</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0.26 / 0.26</td><td>1.0x</td></tr>
+<tr><td class='l'>search_ms | projects/nomatch</td><td>-</td><td>-</td><td>-</td><td>0.26 / 0.26</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>0.27 / 0.27</td><td>1.0x</td></tr>
+<tr><td class='l'>timecard_entry_ms | MON</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>2.10 / 2.10</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td class='l'>timecard_entry_ms | TUE</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>62.18 / 62.18</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+</table><p class='muted'>Runs with different flows share only the steps they both measured.</p>
+<h2>Every step, per run</h2>
+<h3>1. 20261221-153139-read-only-check-local03</h3>
+<p class='muted'>2026-12-21 15:31 | flow <b>read-only</b> | profile check | env local03 | users 1 | samples 15:32:16 - 15:32:16 (0 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+</table>
+<p class='err'>page_load_ms | login: no successful time, 1 failed attempt(s), longest 36.65 s</p>
+<p class='err'>Failed steps (ok-rate metrics with at least one failure):</p><table><tr><th class='l'>Metric</th><th>failed</th><th>of</th></tr>
+<tr><td class='l'>page_ok | login</td><td>1</td><td>1</td></tr>
+</table>
+<h3>2. 20261221-153526-read-only-check-local03</h3>
+<p class='muted'>2026-12-21 15:35 | flow <b>read-only</b> | profile check | env local03 | users 1 | samples 15:35:37 - 15:36:15 (1 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+<tr><td class='l'>page_load_ms | login</td><td>1</td><td>11.31</td><td>11.31</td><td>11.31</td><td>11.31</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:200px'></span></td><td>35.8</td></tr>
+<tr><td class='l'>page_load_ms | proj_budget</td><td>1</td><td>2.80</td><td>2.80</td><td>2.80</td><td>2.80</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:49px'></span></td><td>5.1</td></tr>
+<tr><td class='l'>page_load_ms | proj_employees</td><td>1</td><td>3.05</td><td>3.05</td><td>3.05</td><td>3.05</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:53px'></span></td><td>6.7</td></tr>
+<tr><td class='l'>page_load_ms | proj_home</td><td>1</td><td>2.91</td><td>2.91</td><td>2.91</td><td>2.91</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:51px'></span></td><td>5.8</td></tr>
+<tr><td class='l'>page_load_ms | proj_paymaster</td><td>1</td><td>2.62</td><td>2.62</td><td>2.62</td><td>2.62</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:46px'></span></td><td>5.1</td></tr>
+<tr><td class='l'>page_load_ms | proj_payments</td><td>1</td><td>2.92</td><td>2.92</td><td>2.92</td><td>2.92</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:51px'></span></td><td>5.7</td></tr>
+<tr><td class='l'>page_load_ms | proj_payroll</td><td>1</td><td>2.76</td><td>2.76</td><td>2.76</td><td>2.76</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:48px'></span></td><td>7.2</td></tr>
+<tr><td class='l'>page_load_ms | projects</td><td>1</td><td>7.53</td><td>7.53</td><td>7.53</td><td>7.53</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:133px'></span></td><td>6.1</td></tr>
+</table>
+<h3>3. 20261221-154648-admin-browse-check-local03</h3>
+<p class='muted'>2026-12-21 15:46 | flow <b>admin-browse</b> | profile check | env local03 | users 1 | samples 15:46:58 - 15:47:34 (1 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+<tr><td class='l'>page_load_ms | clients</td><td>1</td><td>6.26</td><td>6.26</td><td>6.26</td><td>6.26</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:131px'></span></td><td>7.7</td></tr>
+<tr><td class='l'>page_load_ms | dashboard</td><td>1</td><td>2.92</td><td>2.92</td><td>2.92</td><td>2.92</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:61px'></span></td><td>5.0</td></tr>
+<tr><td class='l'>page_load_ms | employees</td><td>1</td><td>4.17</td><td>4.17</td><td>4.17</td><td>4.17</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:87px'></span></td><td>5.1</td></tr>
+<tr><td class='l'>page_load_ms | login</td><td>1</td><td>9.52</td><td>9.52</td><td>9.52</td><td>9.52</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:200px'></span></td><td>35.8</td></tr>
+<tr><td class='l'>page_load_ms | payroll</td><td>1</td><td>6.43</td><td>6.43</td><td>6.43</td><td>6.43</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:135px'></span></td><td>5.0</td></tr>
+<tr><td class='l'>page_load_ms | projects</td><td>1</td><td>2.22</td><td>2.22</td><td>2.22</td><td>2.22</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:46px'></span></td><td>6.1</td></tr>
+<tr><td class='l'>page_load_ms | reports</td><td>1</td><td>3.96</td><td>3.96</td><td>3.96</td><td>3.96</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:83px'></span></td><td>5.0</td></tr>
+</table>
+<h3>4. 20261221-154846-search-check-local03</h3>
+<p class='muted'>2026-12-21 15:48 | flow <b>search</b> | profile check | env local03 | users 1 | samples 15:48:56 - 15:49:27 (1 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+<tr><td class='l'>page_load_ms | login</td><td>1</td><td>10.01</td><td>10.01</td><td>10.01</td><td>10.01</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:200px'></span></td><td>35.8</td></tr>
+<tr><td class='l'>page_load_ms | projects</td><td>1</td><td>7.54</td><td>7.54</td><td>7.54</td><td>7.54</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:150px'></span></td><td>6.1</td></tr>
+<tr><td class='l'>search_ms | projects/match</td><td>1</td><td>0.27</td><td>0.27</td><td>0.27</td><td>0.27</td><td>-</td><td>-</td><td class='l'><span class='bar' style='width:5px'></span></td><td>-</td></tr>
+<tr><td class='l'>search_ms | projects/nomatch</td><td>1</td><td>0.26</td><td>0.26</td><td>0.26</td><td>0.26</td><td>-</td><td>-</td><td class='l'><span class='bar' style='width:5px'></span></td><td>-</td></tr>
+</table>
+<p class='err'>page_load_ms | clients: no successful time, 1 failed attempt(s), longest 3.50 s</p>
+<p class='err'>page_load_ms | employees: no successful time, 1 failed attempt(s), longest 4.18 s</p>
+<p class='err'>Failed steps (ok-rate metrics with at least one failure):</p><table><tr><th class='l'>Metric</th><th>failed</th><th>of</th></tr>
+<tr><td class='l'>page_ok | clients</td><td>1</td><td>1</td></tr>
+<tr><td class='l'>page_ok | employees</td><td>1</td><td>1</td></tr>
+<tr><td class='l'>search_ok | clients</td><td>1</td><td>1</td></tr>
+<tr><td class='l'>search_ok | employees</td><td>1</td><td>1</td></tr>
+</table>
+<h3>5. 20261221-155037-reports-check-local03</h3>
+<p class='muted'>2026-12-21 15:50 | flow <b>reports</b> | profile check | env local03 | users 1 | samples 15:50:51 - 15:54:50 (4 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+<tr><td class='l'>page_load_ms | login</td><td>1</td><td>12.92</td><td>12.92</td><td>12.92</td><td>12.92</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:36px'></span></td><td>35.8</td></tr>
+<tr><td class='l'>page_load_ms | reports_page</td><td>1</td><td>7.08</td><td>7.08</td><td>7.08</td><td>7.08</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:19px'></span></td><td>11.1</td></tr>
+<tr><td class='l'>report_ms | check-register</td><td>1</td><td>0.74</td><td>0.74</td><td>0.74</td><td>0.74</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:2px'></span></td><td>11.4</td></tr>
+<tr><td class='l'>report_ms | gl-journal</td><td>1</td><td>0.77</td><td>0.77</td><td>0.77</td><td>0.77</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:2px'></span></td><td>11.3</td></tr>
+<tr><td class='l'>report_ms | invoice-register</td><td>1</td><td>3.87</td><td>3.87</td><td>3.87</td><td>3.87</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:10px'></span></td><td>11.3</td></tr>
+<tr><td class='l'>report_ms | margin</td><td>1</td><td>71.33</td><td>71.33</td><td>71.33</td><td>71.33</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:200px'></span></td><td>11.5</td></tr>
+<tr><td class='l'>report_ms | outstanding-checks</td><td>1</td><td>4.33</td><td>4.33</td><td>4.33</td><td>4.33</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:12px'></span></td><td>20.5</td></tr>
+</table>
+<h3>6. 20261221-155603-payroll-calc-check-local03</h3>
+<p class='muted'>2026-12-21 15:56 | flow <b>payroll-calc</b> | profile check | env local03 | users 1 | samples 15:56:12 - 15:56:22 (0 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+<tr><td class='l'>page_load_ms | login</td><td>1</td><td>9.22</td><td>9.22</td><td>9.22</td><td>9.22</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:200px'></span></td><td>35.8</td></tr>
+<tr><td class='l'>page_load_ms | payroll_run</td><td>1</td><td>2.94</td><td>2.94</td><td>2.94</td><td>2.94</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:63px'></span></td><td>7.3</td></tr>
+<tr><td class='l'>payroll_calc_ms</td><td>1</td><td>6.31</td><td>6.31</td><td>6.31</td><td>6.31</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:136px'></span></td><td>18.8</td></tr>
+</table>
+<h3>7. 20261221-155732-timecard-copy-check-local03</h3>
+<p class='muted'>2026-12-21 15:57 | flow <b>timecard-copy</b> | profile check | env local03 | users 1 | samples 15:57:43 - 15:59:54 (2 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+<tr><td class='l'>page_load_ms | login</td><td>1</td><td>9.97</td><td>9.97</td><td>9.97</td><td>9.97</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:200px'></span></td><td>35.8</td></tr>
+<tr><td class='l'>page_load_ms | timecard_page</td><td>1</td><td>4.39</td><td>4.39</td><td>4.39</td><td>4.39</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:88px'></span></td><td>11.0</td></tr>
+</table>
+<p class='err'>timecard_copy_ms: no successful time, 1 failed attempt(s), longest 60.00 s</p>
+<p class='err'>Failed steps (ok-rate metrics with at least one failure):</p><table><tr><th class='l'>Metric</th><th>failed</th><th>of</th></tr>
+<tr><td class='l'>timecard_copy_ok</td><td>1</td><td>1</td></tr>
+</table>
+<h3>8. 20261221-160105-timecard-entry-check-local03</h3>
+<p class='muted'>2026-12-21 16:01 | flow <b>timecard-entry</b> | profile check | env local03 | users 1 | samples 16:01:17 - 16:05:39 (4 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+<tr><td class='l'>page_load_ms | login</td><td>1</td><td>11.30</td><td>11.30</td><td>11.30</td><td>11.30</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:36px'></span></td><td>35.8</td></tr>
+<tr><td class='l'>page_load_ms | timecard_page</td><td>1</td><td>5.47</td><td>5.47</td><td>5.47</td><td>5.47</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:17px'></span></td><td>11.0</td></tr>
+<tr><td class='l'>timecard_entry_ms | MON</td><td>1</td><td>2.10</td><td>2.10</td><td>2.10</td><td>2.10</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:6px'></span></td><td>104.6</td></tr>
+<tr><td class='l'>timecard_entry_ms | TUE</td><td>1</td><td>62.18</td><td>62.18</td><td>62.18</td><td>62.18</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:200px'></span></td><td>14.7</td></tr>
+</table>
+<h3>9. 20261221-161320-lock-invoice-check-local03</h3>
+<p class='muted'>2026-12-21 16:13 | flow <b>lock-invoice</b> | profile check | env local03 | users 1 | samples 16:13:32 - 16:14:11 (1 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+<tr><td class='l'>page_load_ms | login</td><td>1</td><td>11.70</td><td>11.70</td><td>11.70</td><td>11.70</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:200px'></span></td><td>35.8</td></tr>
+</table>
+<p class='err'>lockinv_step_ms | open_payroll: no successful time, 1 failed attempt(s), longest 38.65 s</p>
+<p class='err'>Failed steps (ok-rate metrics with at least one failure):</p><table><tr><th class='l'>Metric</th><th>failed</th><th>of</th></tr>
+<tr><td class='l'>lockinv_cycle_ok</td><td>1</td><td>1</td></tr>
+<tr><td class='l'>lockinv_step_ok | open_payroll</td><td>1</td><td>1</td></tr>
+</table>
+<h3>10. 20261221-162447-lock-invoice-check-local03</h3>
+<p class='muted'>2026-12-21 16:24 | flow <b>lock-invoice</b> | profile check | env local03 | users 1 | samples 16:24:59 - 16:25:57 (1 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+<tr><td class='l'>lockinv_step_ms | calculate</td><td>1</td><td>6.30</td><td>6.30</td><td>6.30</td><td>6.30</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:65px'></span></td><td>27.0</td></tr>
+<tr><td class='l'>lockinv_step_ms | create_run</td><td>1</td><td>19.35</td><td>19.35</td><td>19.35</td><td>19.35</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:200px'></span></td><td>57.5</td></tr>
+<tr><td class='l'>lockinv_step_ms | invoice</td><td>1</td><td>1.21</td><td>1.21</td><td>1.21</td><td>1.21</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:12px'></span></td><td>3.7</td></tr>
+<tr><td class='l'>lockinv_step_ms | lock</td><td>1</td><td>3.62</td><td>3.62</td><td>3.62</td><td>3.62</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:37px'></span></td><td>10.0</td></tr>
+<tr><td class='l'>lockinv_step_ms | open_payroll</td><td>1</td><td>12.17</td><td>12.17</td><td>12.17</td><td>12.17</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:125px'></span></td><td>16.7</td></tr>
+<tr><td class='l'>lockinv_step_ms | open_run</td><td>1</td><td>0.22</td><td>0.22</td><td>0.22</td><td>0.22</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:2px'></span></td><td>2.0</td></tr>
+<tr><td class='l'>lockinv_step_ms | void</td><td>1</td><td>3.50</td><td>3.50</td><td>3.50</td><td>3.50</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:36px'></span></td><td>10.4</td></tr>
+<tr><td class='l'>page_load_ms | login</td><td>1</td><td>11.83</td><td>11.83</td><td>11.83</td><td>11.83</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:122px'></span></td><td>35.8</td></tr>
+</table>
+<h3>11. 20261221-162708-search-check-local03</h3>
+<p class='muted'>2026-12-21 16:27 | flow <b>search</b> | profile check | env local03 | users 1 | samples 16:27:18 - 16:27:58 (1 min)</p>
+<table><tr><th class='l'>Step</th><th>n</th><th>min s</th><th>median s</th><th>p95 s</th><th>max s</th><th>OK share</th><th>failed tries (max s)</th><th class='l'>p95 bar</th><th>old limit s (ref)</th></tr>
+<tr><td class='l'>page_load_ms | clients</td><td>1</td><td>2.48</td><td>2.48</td><td>2.48</td><td>2.48</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:48px'></span></td><td>7.7</td></tr>
+<tr><td class='l'>page_load_ms | employees</td><td>1</td><td>3.88</td><td>3.88</td><td>3.88</td><td>3.88</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:75px'></span></td><td>5.1</td></tr>
+<tr><td class='l'>page_load_ms | login</td><td>1</td><td>10.26</td><td>10.26</td><td>10.26</td><td>10.26</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:200px'></span></td><td>35.8</td></tr>
+<tr><td class='l'>page_load_ms | projects</td><td>1</td><td>2.19</td><td>2.19</td><td>2.19</td><td>2.19</td><td>100%</td><td>-</td><td class='l'><span class='bar' style='width:42px'></span></td><td>6.1</td></tr>
+<tr><td class='l'>search_ms | clients/match</td><td>1</td><td>0.26</td><td>0.26</td><td>0.26</td><td>0.26</td><td>-</td><td>-</td><td class='l'><span class='bar' style='width:5px'></span></td><td>-</td></tr>
+<tr><td class='l'>search_ms | clients/nomatch</td><td>1</td><td>0.27</td><td>0.27</td><td>0.27</td><td>0.27</td><td>-</td><td>-</td><td class='l'><span class='bar' style='width:5px'></span></td><td>-</td></tr>
+<tr><td class='l'>search_ms | employees/match</td><td>1</td><td>0.27</td><td>0.27</td><td>0.27</td><td>0.27</td><td>-</td><td>-</td><td class='l'><span class='bar' style='width:5px'></span></td><td>-</td></tr>
+<tr><td class='l'>search_ms | employees/nomatch</td><td>1</td><td>0.26</td><td>0.26</td><td>0.26</td><td>0.26</td><td>-</td><td>-</td><td class='l'><span class='bar' style='width:5px'></span></td><td>-</td></tr>
+<tr><td class='l'>search_ms | projects/match</td><td>1</td><td>0.26</td><td>0.26</td><td>0.26</td><td>0.26</td><td>-</td><td>-</td><td class='l'><span class='bar' style='width:5px'></span></td><td>-</td></tr>
+<tr><td class='l'>search_ms | projects/nomatch</td><td>1</td><td>0.27</td><td>0.27</td><td>0.27</td><td>0.27</td><td>-</td><td>-</td><td class='l'><span class='bar' style='width:5px'></span></td><td>-</td></tr>
+</table>
+<h2>Notes for dev and ops</h2><div class='note'>Type findings here before sending (this box is not saved by the page; copy the text out). Server numbers for the same time window (CPU %, memory, DB connections) come from the dev / ops monitor, not from this test.</div><textarea placeholder='Dev: slow or failing steps ...&#10;Ops: server CPU / memory / DB for each run ...'></textarea>
+</body></html>
